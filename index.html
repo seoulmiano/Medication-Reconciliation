@@ -203,7 +203,8 @@
     }
 
     function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
+      var parameter = type === "Appointment" ? "actor" : "patient";
+      return client.request(type + "?" + parameter + "=" + encodeURIComponent("Patient/" + patientId) + "&_count=100")
         .then(function (bundle) {
           return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         })
@@ -475,7 +476,7 @@
     function renderNextAppointment(items) {
       var now = new Date();
       var upcoming = (items || []).filter(function (a) {
-        return a.status !== "cancelled" && a.status !== " noshow" && a.start && new Date(a.start) >= now;
+        return a.status !== "cancelled" && a.status !== "noshow" && a.start && new Date(a.start) >= now;
       }).sort(function (a,b) { return new Date(a.start) - new Date(b.start); })[0];
       var detail = document.getElementById("appointment-detail");
       var location = document.getElementById("appointment-location");
