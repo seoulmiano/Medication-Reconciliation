@@ -5,13 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | SMART Patient App</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    :root { --cu-blue:#005CA9; --cu-navy:#00235D; --cu-light-blue:#6CADDE; --cu-light-gray:#F4F5F7; --cu-border-gray:#C8C8C8; --cu-white:#fff; --cu-text:#1A1A1A; --font-body:"Proxima Nova","Helvetica Neue",Arial,sans-serif; --font-display:"Conduit ITC","Arial Narrow",Impact,sans-serif; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { min-height:100vh; display:flex; flex-direction:column; color:var(--cu-text); background:var(--cu-white); font:16px/1.6 var(--font-body); }
+    .cu-utility-bar { background:var(--cu-navy); color:#fff; padding:8px 24px; text-align:right; font-size:.85rem; font-weight:600; }
+    .cu-header { border-bottom:4px solid var(--cu-blue); padding:20px 24px; }
+    .cu-wordmark { color:var(--cu-blue); font-size:1.55rem; font-weight:800; letter-spacing:1.5px; line-height:1; text-decoration:none; }
+    .cu-submark { display:block; color:var(--cu-navy); font-size:.68rem; letter-spacing:2.2px; margin-top:5px; }
+    main { width:min(720px,calc(100% - 32px)); margin:auto; padding:52px 0; }
+    .launch-card { background:var(--cu-light-gray); border-top:4px solid var(--cu-blue); padding:32px; }
+    h1 { color:var(--cu-navy); font:2rem/1.15 var(--font-display); text-transform:uppercase; margin-bottom:12px; }
+    p { margin:.4rem 0 .8rem; }
+    #error { color:#9f2d2d; overflow-wrap:anywhere; }
+    .cu-footer { background:var(--cu-navy); color:#fff; padding:20px 24px; font-size:.9rem; }
+    @media(max-width:520px) { main { padding:28px 0; } .launch-card { padding:22px; } }
+  </style>
 </head>
 <body>
-  <main>
+  <div class="cu-utility-bar">PATIENT HEALTH PORTAL</div>
+  <header class="cu-header"><a class="cu-wordmark" href="./">PATIENT HEALTH<span class="cu-submark">MEDICATION RECONCILIATION</span></a></header>
+  <main><section class="launch-card">
     <h1>Starting patient sign-in…</h1>
     <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
-    <p id="error"></p>
-  </main>
+    <p id="error" role="alert"></p>
+  </section></main>
+  <footer class="cu-footer">Patient-facing SMART on FHIR demonstration</footer>
   <script>
     // Patient standalone against the SMART Health IT R4 sandbox.
     // The sandbox reads the "/sim/..." segment and shows a patient login
