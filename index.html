@@ -204,11 +204,13 @@
 
     function search(client, type, patientId) {
       var parameter = type === "Appointment" ? "actor" : "patient";
+      client._searchAvailability = client._searchAvailability || {};
       return client.request(type + "?" + parameter + "=" + encodeURIComponent("Patient/" + patientId) + "&_count=100")
         .then(function (bundle) {
+          client._searchAvailability[type] = true;
           return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         })
-        .catch(function () { return []; });
+        .catch(function () { client._searchAvailability[type] = false; return []; });
     }
 
     function showSummary(data) {
@@ -461,12 +463,14 @@
             }).length;
             var refill = document.createElement("div"); refill.className = "refill-row";
             var remaining = document.createElement("span"); remaining.className = "refill-count";
-            remaining.textContent = typeof repeats === "number" ? Math.max(0, repeats - dispenses) + " refills remaining*" : "Refills not recorded";
+            var dispenseReadAvailable = !!(window.fhirClient && window.fhirClient._searchAvailability && window.fhirClient._searchAvailability.MedicationDispense);
+            var refillsUsed = Math.max(0, dispenses - 1);
+            remaining.textContent = typeof repeats !== "number" ? "Refills not recorded" : !dispenseReadAvailable ? "Refills not available" : Math.max(0, repeats - refillsUsed) + " refills remaining*";
             refill.appendChild(remaining);
             var button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Request refill";
             button.addEventListener("click", function () { submitRefillRequest(item); });
             refill.appendChild(button); card.appendChild(refill);
-            if (typeof repeats === "number") { var note = document.createElement("p"); note.className = "hint"; note.textContent = "*Estimated from recorded completed MedicationDispense entries linked to this request."; card.appendChild(note); }
+            if (typeof repeats === "number" && dispenseReadAvailable) { var note = document.createElement("p"); note.className = "hint"; note.textContent = "*Estimate assumes the first completed dispense is the initial fill and later linked dispenses use refills. Based on retrieved records."; card.appendChild(note); }
           }
           host.appendChild(card);
         });
