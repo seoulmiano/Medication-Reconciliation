@@ -7,57 +7,145 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #444; }
-    #qr { display: none; margin-top: 0.75rem; }
+
+  :root { color-scheme: light; --ink:#172b4d; --muted:#52647a; --line:#dce4ed; --surface:#fff; --canvas:#f4f7fb; --blue:#1457a6; --blue-soft:#eaf2fc; --red:#9f2d2d; --green:#176b45; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  main { width:min(1200px,100% - 32px); margin:0 auto; padding:28px 0 56px; }
+  h1 { margin:0 0 6px; font-size:clamp(1.7rem,3vw,2.2rem); letter-spacing:-.03em; }
+  h2 { font-size:1.15rem; margin:0 0 12px; }
+  h3 { font-size:1rem; margin:0 0 6px; }
+  p { margin:.35rem 0 .75rem; }
+  button,input,select,textarea { font:inherit; }
+  button { border:1px solid var(--blue); background:var(--blue); color:white; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:650; }
+  button.secondary { background:white; color:var(--blue); }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  a { color:var(--blue); }
+  .muted,.hint { color:var(--muted); font-size:.92rem; }
+  .page-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:20px; }
+  .panel,.appointment-dialog,.lane,.form-panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 8px #18324d0a; }
+  .appointment-dialog { display:block; position:relative; width:100%; max-width:none; margin:0 0 22px; padding:16px 18px; border-left:5px solid var(--blue); }
+  .appointment-dialog::backdrop { background:transparent; }
+  .appointment-top { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .appointment-date { font-weight:700; }
+  .patient-strip { padding:14px 16px; margin-bottom:22px; }
+  .patient-strip strong { display:block; }
+  .board-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:22px 0 12px; }
+  .medication-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+  .lane { min-width:0; padding:14px; }
+  .lane-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+  .count { background:#edf2f7; border-radius:99px; padding:2px 9px; color:#40536a; font-size:.82rem; }
+  .med-card { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; background:#fff; }
+  .med-card:last-child { margin-bottom:0; }
+  .med-card p { margin:5px 0; }
+  .med-meta { color:var(--muted); font-size:.88rem; }
+  .refill-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #edf1f5; }
+  .refill-count { font-size:.9rem; font-weight:650; }
+  .empty { color:var(--muted); font-size:.92rem; padding:8px 2px; }
+  .tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:22px; }
+  .form-panel { padding:16px; min-width:0; }
+  .field { display:grid; gap:5px; margin:10px 0; }
+  .field label { font-weight:650; font-size:.92rem; }
+  input,select,textarea { width:100%; min-width:0; padding:9px 10px; border:1px solid #aebdcd; border-radius:7px; background:white; color:var(--ink); }
+  textarea { min-height:92px; resize:vertical; }
+  .form-status { min-height:1.4em; margin-top:8px; color:var(--muted); font-size:.9rem; }
+  .error { color:var(--red); }
+  .success { color:var(--green); }
+  .section-block { margin-top:24px; }
+  .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+  .summary-grid section { padding:14px; }
+  ul { margin:.2rem 0 0; padding-left:1.2rem; }
+  #qr { display:none; margin-top:.75rem; }
+  #share-link { min-height:72px; }
+  .hidden { display:none !important; }
+  @media(max-width:850px) { .medication-board { grid-template-columns:1fr; } .tools-grid,.summary-grid { grid-template-columns:1fr; } }
+  @media(max-width:520px) { main { width:min(100% - 22px,1200px); padding-top:18px; } .page-head,.appointment-top,.board-heading { align-items:flex-start; flex-direction:column; } }
+
   </style>
 </head>
 <body>
-  <main>
-    <h1>My summary</h1>
 
-    <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
-      <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
-      </ul>
+  <main>
+    <header class="page-head">
+      <div><h1>My health record</h1><p class="muted">Your medication list and patient-reported updates</p></div>
+      <a href="./" id="sign-out">Sign out</a>
+    </header>
+
+    <section id="signed-out" class="panel" style="padding:18px">
+      <p>Sign in as the patient to view your health record and medication information.</p>
+      <p><a href="./launch.html">Sign in</a> · <a href="./health.html">Health check</a></p>
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
-      <p id="identity"></p>
+      <dialog id="appointment-dialog" class="appointment-dialog" open aria-labelledby="appointment-title">
+        <div class="appointment-top">
+          <div><h2 id="appointment-title">Next follow-up appointment</h2><p id="appointment-detail" class="appointment-date">Checking your appointment schedule…</p><p id="appointment-location" class="muted"></p></div>
+          <button type="button" class="secondary" id="dismiss-appointment" aria-label="Dismiss appointment reminder">Dismiss</button>
+        </div>
+      </dialog>
 
-      <h2>Problems</h2>
-      <ul id="problems"></ul>
-      <h2>Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2>Medications</h2>
-      <ul id="medications"></ul>
-      <h2>Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
-
-      <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
-        <textarea id="share-link" hidden readonly></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+      <section class="panel patient-strip">
+        <strong id="identity">Patient details</strong>
+        <span class="muted">Medication changes entered here are recorded as patient-reported information and are not prescriptions.</span>
       </section>
 
-      <p><a href="./" id="sign-out">Sign out</a></p>
-    </section>
+      <div class="board-heading">
+        <div><h2>Medication reconciliation</h2><p class="muted">Review your recorded medicines. Contact your care team if anything is missing or incorrect.</p></div>
+      </div>
+      <section class="medication-board" aria-label="Three-column medication reconciliation board">
+        <section class="lane" aria-labelledby="active-title"><div class="lane-head"><h2 id="active-title">Active</h2><span class="count" id="active-count">0</span></div><div id="active-medications"><p class="empty">Loading medications…</p></div></section>
+        <section class="lane" aria-labelledby="stopped-title"><div class="lane-head"><h2 id="stopped-title">Stopped</h2><span class="count" id="stopped-count">0</span></div><div id="stopped-medications"><p class="empty">No stopped medications recorded</p></div></section>
+        <section class="lane" aria-labelledby="completed-title"><div class="lane-head"><h2 id="completed-title">Completed</h2><span class="count" id="completed-count">0</span></div><div id="completed-medications"><p class="empty">No completed medications recorded</p></div></section>
+      </section>
 
-    <p id="error" class="error" hidden></p>
+      <section class="tools-grid section-block">
+        <section class="form-panel">
+          <h2>Add a medication</h2>
+          <p class="hint">Add an over-the-counter medicine or a prescription from a clinician/pharmacy outside this health system. This creates a patient-reported MedicationStatement.</p>
+          <form id="medication-form">
+            <div class="field"><label for="med-name">Medication name *</label><input id="med-name" name="medName" required maxlength="200" placeholder="e.g. ibuprofen 200 mg"></div>
+            <div class="field"><label for="med-source">Medication type *</label><select id="med-source" name="source" required><option value="over-the-counter">Over-the-counter</option><option value="out-of-network">Out-of-network prescription</option></select></div>
+            <div class="field"><label for="med-dose">Dose and instructions</label><input id="med-dose" name="dose" maxlength="300" placeholder="e.g. 1 tablet by mouth twice daily"></div>
+            <div class="field"><label for="med-start">Start date</label><input id="med-start" name="start" type="date"></div>
+            <div class="field"><label for="med-notes">Additional details</label><textarea id="med-notes" name="notes" maxlength="1000" placeholder="Prescriber, pharmacy, reason, or other details"></textarea></div>
+            <button type="submit">Add to my medication list</button><p id="medication-status" class="form-status" role="status"></p>
+          </form>
+        </section>
+
+        <section class="form-panel">
+          <h2>Message my care team</h2>
+          <p class="hint">Send a medication-related question, refill request, symptom, or side-effect report. An optional photo can be attached.</p>
+          <form id="message-form">
+            <div class="field"><label for="message-topic">Message type *</label><select id="message-topic" name="topic"><option value="medication-question">Medication question</option><option value="refill-request">Refill request</option><option value="symptom-report">Symptom or side-effect report</option></select></div>
+            <div class="field"><label for="message-medication">Medication (if relevant)</label><input id="message-medication" name="medication" maxlength="200" placeholder="Medication name"></div>
+            <div class="field"><label for="message-body">Message *</label><textarea id="message-body" name="body" required maxlength="4000" placeholder="Describe your question, refill need, symptom, or side effect"></textarea></div>
+            <div class="field"><label for="message-photo">Photo (optional, JPEG/PNG/WebP, max 5 MB)</label><input id="message-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>
+            <button type="submit">Send message</button><p id="message-status" class="form-status" role="status"></p>
+          </form>
+          <p class="hint">Messages are saved as FHIR Communication records. Whether they appear in a clinician inbox depends on your health system’s FHIR workflow. Do not use this form for emergencies.</p>
+        </section>
+      </section>
+
+      <section class="section-block">
+        <h2>International Patient Summary</h2>
+        <div class="summary-grid">
+          <section class="panel"><h3>Problems</h3><ul id="problems"></ul></section>
+          <section class="panel"><h3>Allergies</h3><ul id="allergies"></ul></section>
+          <section class="panel"><h3>Immunizations</h3><ul id="immunizations"></ul></section>
+          <section class="panel"><h3>Results</h3><ul id="results"></ul></section>
+        </div>
+      </section>
+
+      <section class="form-panel section-block">
+        <h2>SMART Health Link</h2>
+        <p class="muted">Creates an encrypted International Patient Summary and hosts it on the public SHL demo server so you can scan the QR code.</p>
+        <p><button id="share" type="button">Create health link</button></p>
+        <p id="share-status" class="muted" role="status"></p>
+        <textarea id="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
+        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+      </section>
+    </section>
+    <p id="error" class="error" hidden role="alert"></p>
   </main>
   <script>
     var params = new URLSearchParams(location.search);
@@ -86,6 +174,7 @@
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
+      window.fhirClient = client;
       var id = client.patient.id;
       return Promise.all([
         client.patient.read(),
@@ -93,7 +182,10 @@
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
         search(client, "Immunization", id),
-        search(client, "Observation", id)
+        search(client, "Observation", id),
+        search(client, "MedicationStatement", id),
+        search(client, "MedicationDispense", id),
+        search(client, "Appointment", id)
       ]).then(function (rows) {
         summary = {
           patient: rows[0],
@@ -101,7 +193,10 @@
           allergies: rows[2],
           medications: rows[3],
           immunizations: rows[4],
-          results: rows[5]
+          results: rows[5],
+          medicationStatements: rows[6],
+          medicationDispenses: rows[7],
+          appointments: rows[8]
         };
         return summary;
       });
@@ -127,9 +222,13 @@
       ].join(" · ");
       fillList("problems", data.problems, function (item) { return codeText(item.code); });
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
       fillList("results", data.results, resultLine);
+      renderMedicationBoard(data);
+      renderNextAppointment(data.appointments);
+      document.getElementById("dismiss-appointment").addEventListener("click", function () {
+        document.getElementById("appointment-dialog").close();
+      }, { once: true });
     }
 
     function fillList(id, items, label) {
@@ -312,6 +411,171 @@
       bytes.forEach(function (byte) { binary += String.fromCharCode(byte); });
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
+
+
+    function medicationStatus(item, isStatement) {
+      var status = String(item.status || "").toLowerCase();
+      if (status === "stopped" || status === "not-taken" || status === "entered-in-error") return "stopped";
+      if (status === "completed" || status === "ended" || status === "cancelled" || status === "on-hold") return "completed";
+      if (status === "active" || status === "intended" || status === "in-progress" || status === "unknown") return "active";
+      return isStatement ? "active" : "completed";
+    }
+
+    function medicationLabel(item) {
+      return medicationName(item) || (item.medicationCodeableConcept && item.medicationCodeableConcept.text) || "Medication";
+    }
+
+    function renderMedicationBoard(data) {
+      var all = [];
+      (data.medications || []).forEach(function (item) { all.push({ resource:item, kind:"request" }); });
+      (data.medicationStatements || []).forEach(function (item) { all.push({ resource:item, kind:"statement" }); });
+      var groups = { active:[], stopped:[], completed:[] };
+      all.forEach(function (entry) { groups[medicationStatus(entry.resource, entry.kind === "statement")].push(entry); });
+      ["active","stopped","completed"].forEach(function (group) {
+        var host = document.getElementById(group + "-medications");
+        var count = document.getElementById(group + "-count");
+        host.textContent = "";
+        count.textContent = String(groups[group].length);
+        if (!groups[group].length) {
+          var empty = document.createElement("p"); empty.className = "empty";
+          empty.textContent = "No " + group + " medications recorded"; host.appendChild(empty); return;
+        }
+        groups[group].forEach(function (entry) {
+          var item = entry.resource, card = document.createElement("article");
+          card.className = "med-card";
+          var title = document.createElement("h3"); title.textContent = medicationLabel(item); card.appendChild(title);
+          var dose = (item.dosageInstruction || []).map(function (d) { return d.text || ""; }).filter(Boolean).join("; ");
+          if (!dose && item.dosage && item.dosage[0]) dose = item.dosage[0].text || "";
+          if (dose) { var p = document.createElement("p"); p.textContent = dose; card.appendChild(p); }
+          var meta = document.createElement("p"); meta.className = "med-meta";
+          meta.textContent = (entry.kind === "statement" ? "Patient-reported" : "Medication request") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
+          card.appendChild(meta);
+          if (group === "active" && entry.kind === "request") {
+            var repeats = item.dispenseRequest && item.dispenseRequest.numberOfRepeatsAllowed;
+            var dispenses = (data.medicationDispenses || []).filter(function (d) {
+              return d.status === "completed" && (d.authorizingPrescription || []).some(function (ref) {
+                var reference = typeof ref === "string" ? ref : ref.reference;
+                return reference === "MedicationRequest/" + item.id || reference === "urn:uuid:" + item.id || reference === item.id;
+              });
+            }).length;
+            var refill = document.createElement("div"); refill.className = "refill-row";
+            var remaining = document.createElement("span"); remaining.className = "refill-count";
+            remaining.textContent = typeof repeats === "number" ? Math.max(0, repeats - dispenses) + " refills remaining*" : "Refills not recorded";
+            refill.appendChild(remaining);
+            var button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Request refill";
+            button.addEventListener("click", function () { submitRefillRequest(item); });
+            refill.appendChild(button); card.appendChild(refill);
+            if (typeof repeats === "number") { var note = document.createElement("p"); note.className = "hint"; note.textContent = "*Estimated from recorded completed MedicationDispense entries linked to this request."; card.appendChild(note); }
+          }
+          host.appendChild(card);
+        });
+      });
+    }
+
+    function renderNextAppointment(items) {
+      var now = new Date();
+      var upcoming = (items || []).filter(function (a) {
+        return a.status !== "cancelled" && a.status !== " noshow" && a.start && new Date(a.start) >= now;
+      }).sort(function (a,b) { return new Date(a.start) - new Date(b.start); })[0];
+      var detail = document.getElementById("appointment-detail");
+      var location = document.getElementById("appointment-location");
+      if (!upcoming) { detail.textContent = "No upcoming follow-up appointment found."; location.textContent = ""; return; }
+      detail.textContent = new Date(upcoming.start).toLocaleString(undefined, { dateStyle:"full", timeStyle:"short" }) + (upcoming.appointmentType ? " · " + codeText(upcoming.appointmentType) : "");
+      location.textContent = (upcoming.description || "") + (upcoming.participant || []).map(function (p) { return p.actor && p.actor.display ? p.actor.display : ""; }).filter(Boolean).join(" · ");
+    }
+
+    function encodeFile(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result).split(",")[1]); };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function submitRefillRequest(medication) {
+      var client = window.fhirClient;
+      if (!client) { showFormStatus("message-status", "Your FHIR session is not available. Please sign in again.", true); return; }
+      var resource = {
+        resourceType:"Communication", status:"completed", category:[{text:"Medication refill request"}],
+        subject:{reference:"Patient/" + client.patient.id},
+        sender:{reference:"Patient/" + client.patient.id},
+        sent:new Date().toISOString(),
+        payload:[{contentString:"Patient requests a refill for " + medicationLabel(medication) + ". Please review and contact the patient."}]
+      };
+      client.create(resource).then(function () {
+        showFormStatus("message-status", "Refill request submitted as a patient message. It is not a prescription.", false);
+      }).catch(function (e) { showFormStatus("message-status", "Could not submit refill request: " + (e.message || e), true); });
+    }
+
+    function showFormStatus(id, message, isError) {
+      var node = document.getElementById(id); node.textContent = message;
+      node.className = "form-status " + (isError ? "error" : "success");
+    }
+
+    document.getElementById("medication-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var client = window.fhirClient;
+      var name = document.getElementById("med-name").value.trim();
+      if (!client || !name) return;
+      var source = document.getElementById("med-source").value;
+      var notes = document.getElementById("med-notes").value.trim();
+      var dose = document.getElementById("med-dose").value.trim();
+      var start = document.getElementById("med-start").value;
+      var resource = {
+        resourceType:"MedicationStatement", status:"active",
+        medicationCodeableConcept:{text:name},
+        subject:{reference:"Patient/" + client.patient.id},
+        informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
+        category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
+        note:[{text:"Patient-reported " + (source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
+      };
+      if (dose) resource.dosage = [{text:dose}];
+      if (start) resource.effectiveDateTime = start;
+      showFormStatus("medication-status", "Saving patient-reported medication…", false);
+      client.create(resource).then(function () {
+        showFormStatus("medication-status", "Medication added. Refresh the record to see the updated list.", false);
+        document.getElementById("medication-form").reset();
+      }).catch(function (e) { showFormStatus("medication-status", "Could not save medication: " + (e.message || e), true); });
+    });
+
+    document.getElementById("message-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var client = window.fhirClient;
+      if (!client) return;
+      var body = document.getElementById("message-body").value.trim();
+      var photo = document.getElementById("message-photo").files[0];
+      if (!body) return;
+      if (photo && (!/^image\/(jpeg|png|webp)$/.test(photo.type) || photo.size > 5 * 1024 * 1024)) {
+        showFormStatus("message-status", "Choose a JPEG, PNG, or WebP image no larger than 5 MB.", true); return;
+      }
+      var patientRef = {reference:"Patient/" + client.patient.id};
+      try {
+        showFormStatus("message-status", "Sending message…", false);
+        var payload = [];
+        var medication = document.getElementById("message-medication").value.trim();
+        var topic = document.getElementById("message-topic").value;
+        var textBody = (topic === "refill-request" ? "Refill request. " : topic === "symptom-report" ? "Symptom/side-effect report. " : "Medication question. ") + (medication ? "Medication: " + medication + ". " : "") + body;
+        if (photo) {
+          var data = await encodeFile(photo);
+          var doc = await client.create({
+            resourceType:"DocumentReference", status:"current", docStatus:"final",
+            type:{text:"Patient-submitted medication-related photo"},
+            subject:patientRef, date:new Date().toISOString(),
+            content:[{attachment:{contentType:photo.type,title:photo.name,data:data,creation:new Date().toISOString()}}]
+          });
+          payload.push({contentReference:{reference:"DocumentReference/" + doc.id,display:"Attached photo"}});
+        }
+        payload.unshift({contentString:textBody});
+        await client.create({
+          resourceType:"Communication", status:"completed",
+          category:[{text:"Medication-related patient message"}],
+          subject:patientRef, sender:patientRef, sent:new Date().toISOString(), payload:payload
+        });
+        showFormStatus("message-status", "Message submitted. Your care team’s system determines how it is routed.", false);
+        document.getElementById("message-form").reset();
+      } catch (e) { showFormStatus("message-status", "Could not send message: " + (e.message || e), true); }
+    });
 
     function showError(error) {
       var node = document.getElementById("error");
