@@ -8,66 +8,97 @@
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
 
-  :root { color-scheme: light; --ink:#172b4d; --muted:#52647a; --line:#dce4ed; --surface:#fff; --canvas:#f4f7fb; --blue:#1457a6; --blue-soft:#eaf2fc; --red:#9f2d2d; --green:#176b45; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--canvas); color:var(--ink); font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-  main { width:min(1200px,100% - 32px); margin:0 auto; padding:28px 0 56px; }
-  h1 { margin:0 0 6px; font-size:clamp(1.7rem,3vw,2.2rem); letter-spacing:-.03em; }
-  h2 { font-size:1.15rem; margin:0 0 12px; }
-  h3 { font-size:1rem; margin:0 0 6px; }
+  :root {
+    color-scheme: light;
+    --cu-blue:#005CA9; --cu-navy:#00235D; --cu-light-blue:#6CADDE;
+    --cu-gray:#828282; --cu-light-gray:#F4F5F7; --cu-border-gray:#C8C8C8;
+    --cu-white:#FFFFFF; --cu-text:#1A1A1A;
+    --font-body:"Proxima Nova","Helvetica Neue",Arial,sans-serif;
+    --font-display:"Conduit ITC","Arial Narrow",Impact,sans-serif;
+    --ink:var(--cu-text); --muted:#555f6b; --line:var(--cu-border-gray);
+    --surface:var(--cu-white); --canvas:var(--cu-white); --blue:var(--cu-blue);
+    --blue-soft:#e8f2fa; --red:#9f2d2d; --green:#176b45;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:var(--font-body); color:var(--cu-text); background:var(--cu-white); line-height:1.6; }
+  a { color:var(--cu-blue); }
+  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid var(--cu-light-blue); outline-offset:2px; }
+  .cu-utility-bar { background:var(--cu-navy); color:var(--cu-white); font-size:.85rem; padding:8px 0; text-align:right; }
+  .cu-container { max-width:1200px; margin:0 auto; padding:0 24px; }
+  .cu-utility-bar .cu-container { font-weight:600; letter-spacing:.03em; }
+  .cu-header { background:var(--cu-white); border-bottom:4px solid var(--cu-blue); padding:18px 0; }
+  .cu-header-inner { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; }
+  .cu-wordmark { display:block; color:var(--cu-blue); font-size:1.55rem; font-weight:800; letter-spacing:1.5px; line-height:1; text-decoration:none; }
+  .cu-submark { display:block; color:var(--cu-navy); font-size:.68rem; font-weight:700; letter-spacing:2.2px; margin-top:5px; }
+  .cu-nav { display:flex; flex-wrap:wrap; gap:10px 24px; }
+  .cu-nav a { color:var(--cu-navy); text-decoration:none; font-weight:700; font-size:.96rem; }
+  .cu-nav a:hover { color:var(--cu-blue); text-decoration:underline; }
+  main { width:min(1200px,100% - 32px); margin:0 auto; padding:0 0 56px; }
+  .page-head { background:linear-gradient(135deg,var(--cu-navy) 0%,var(--cu-blue) 100%); color:var(--cu-white); padding:42px 38px; margin:0 0 24px; display:flex; justify-content:space-between; align-items:center; gap:18px; }
+  .page-head h1 { font-family:var(--font-display); font-size:clamp(2rem,4vw,3rem); text-transform:uppercase; line-height:1.1; max-width:750px; margin:0 0 8px; letter-spacing:.02em; }
+  .page-head .muted { color:#e7f2fb; font-size:1.05rem; }
+  .page-head > a { display:inline-block; background:var(--cu-white); color:var(--cu-navy); font-weight:700; padding:10px 22px; text-decoration:none; border-radius:2px; white-space:nowrap; }
+  .page-head > a:hover { background:var(--cu-light-blue); }
+  h2 { color:var(--cu-navy); font-size:1.35rem; margin:0 0 12px; }
+  h3 { color:var(--cu-navy); font-size:1.05rem; margin:0 0 6px; }
   p { margin:.35rem 0 .75rem; }
   button,input,select,textarea { font:inherit; }
-  button { border:1px solid var(--blue); background:var(--blue); color:white; border-radius:8px; padding:9px 14px; cursor:pointer; font-weight:650; }
-  button.secondary { background:white; color:var(--blue); }
+  button { border:1px solid var(--cu-blue); background:var(--cu-blue); color:white; border-radius:2px; padding:10px 16px; cursor:pointer; font-weight:700; transition:background-color .2s ease,border-color .2s ease; }
+  button:hover { background:var(--cu-navy); border-color:var(--cu-navy); }
+  button.secondary { background:white; color:var(--cu-blue); }
+  button.secondary:hover { background:var(--blue-soft); color:var(--cu-navy); }
   button:disabled { opacity:.55; cursor:not-allowed; }
-  a { color:var(--blue); }
   .muted,.hint { color:var(--muted); font-size:.92rem; }
-  .page-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:20px; }
-  .panel,.appointment-dialog,.lane,.form-panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; box-shadow:0 2px 8px #18324d0a; }
-  .appointment-dialog { display:block; position:relative; width:100%; max-width:none; margin:0 0 22px; padding:16px 18px; border-left:5px solid var(--blue); }
+  .panel,.appointment-dialog,.lane,.form-panel { background:var(--cu-light-gray); border:1px solid var(--line); border-radius:0; box-shadow:none; }
+  .appointment-dialog { display:block; position:relative; width:100%; max-width:none; margin:0 0 22px; padding:18px 20px; border:1px solid var(--line); border-left:5px solid var(--cu-blue); }
   .appointment-dialog::backdrop { background:transparent; }
   .appointment-top { display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .appointment-date { font-weight:700; }
-  .patient-strip { padding:14px 16px; margin-bottom:22px; }
-  .patient-strip strong { display:block; }
-  .board-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:22px 0 12px; }
-  .medication-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
-  .lane { min-width:0; padding:14px; }
+  .appointment-date { color:var(--cu-navy); font-weight:700; }
+  .patient-strip { padding:16px 18px; margin-bottom:22px; border-top:4px solid var(--cu-blue); }
+  .patient-strip strong { display:block; color:var(--cu-navy); }
+  .board-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:28px 0 12px; }
+  .medication-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:start; }
+  .lane { min-width:0; padding:16px; border-top:4px solid var(--cu-blue); }
   .lane-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-  .count { background:#edf2f7; border-radius:99px; padding:2px 9px; color:#40536a; font-size:.82rem; }
-  .med-card { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; background:#fff; }
+  .count { background:#e1e8ef; border-radius:0; padding:2px 9px; color:var(--cu-navy); font-size:.82rem; font-weight:700; }
+  .med-card { border:1px solid var(--line); border-left:3px solid var(--cu-light-blue); border-radius:0; padding:14px; margin-bottom:10px; background:var(--cu-white); }
   .med-card:last-child { margin-bottom:0; }
   .med-card p { margin:5px 0; }
   .med-meta { color:var(--muted); font-size:.88rem; }
-  .refill-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #edf1f5; }
-  .refill-count { font-size:.9rem; font-weight:650; }
+  .refill-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #e1e4e8; }
+  .refill-count { font-size:.9rem; font-weight:700; color:var(--cu-navy); }
   .empty { color:var(--muted); font-size:.92rem; padding:8px 2px; }
-  .tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin-top:22px; }
-  .form-panel { padding:16px; min-width:0; }
-  .field { display:grid; gap:5px; margin:10px 0; }
-  .field label { font-weight:650; font-size:.92rem; }
-  input,select,textarea { width:100%; min-width:0; padding:9px 10px; border:1px solid #aebdcd; border-radius:7px; background:white; color:var(--ink); }
+  .tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-top:24px; }
+  .form-panel { padding:20px; min-width:0; border-top:4px solid var(--cu-blue); }
+  .field { display:grid; gap:5px; margin:12px 0; }
+  .field label { color:var(--cu-navy); font-weight:700; font-size:.92rem; }
+  input,select,textarea { width:100%; min-width:0; padding:10px 11px; border:1px solid #aeb8c2; border-radius:2px; background:white; color:var(--ink); }
   textarea { min-height:92px; resize:vertical; }
   .form-status { min-height:1.4em; margin-top:8px; color:var(--muted); font-size:.9rem; }
-  .error { color:var(--red); }
-  .success { color:var(--green); }
-  .section-block { margin-top:24px; }
+  .error { color:var(--red); } .success { color:var(--green); }
+  .section-block { margin-top:28px; }
   .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-  .summary-grid section { padding:14px; }
+  .summary-grid section { padding:16px; border-top:3px solid var(--cu-blue); }
   ul { margin:.2rem 0 0; padding-left:1.2rem; }
   #qr { display:none; margin-top:.75rem; }
   #share-link { min-height:72px; }
   .hidden { display:none !important; }
+  .cu-footer { background:var(--cu-navy); color:var(--cu-white); padding:28px 0; font-size:.9rem; }
+  .cu-footer-inner { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+  .cu-footer a { color:var(--cu-light-blue); }
   @media(max-width:850px) { .medication-board { grid-template-columns:1fr; } .tools-grid,.summary-grid { grid-template-columns:1fr; } }
-  @media(max-width:520px) { main { width:min(100% - 22px,1200px); padding-top:18px; } .page-head,.appointment-top,.board-heading { align-items:flex-start; flex-direction:column; } }
+  @media(max-width:600px) { .cu-container { padding:0 16px; } .cu-header-inner { align-items:flex-start; flex-direction:column; } .cu-nav { gap:8px 16px; } .page-head { padding:30px 22px; align-items:flex-start; flex-direction:column; } .appointment-top,.board-heading { align-items:flex-start; flex-direction:column; } }
+  @media(max-width:520px) { main { width:min(100% - 22px,1200px); padding-top:0; } }
 
   </style>
 </head>
 <body>
 
+  <div class="cu-utility-bar"><div class="cu-container">PATIENT HEALTH PORTAL</div></div>
+  <header class="cu-header"><div class="cu-container cu-header-inner"><a class="cu-wordmark" href="./" aria-label="Patient health home">PATIENT HEALTH<span class="cu-submark">MEDICATION RECONCILIATION</span></a><nav class="cu-nav" aria-label="Main navigation"><a href="#medication-board">Medications</a><a href="#ips-summary">Health summary</a><a href="#health-link">Health link</a></nav></div></header>
   <main>
     <header class="page-head">
-      <div><h1>My health record</h1><p class="muted">Your medication list and patient-reported updates</p></div>
+      <div><p class="cu-eyebrow">YOUR HEALTH, YOUR VOICE</p><h1>My health record</h1><p class="muted">Your medication list and patient-reported updates</p></div>
       <a href="./" id="sign-out">Sign out</a>
     </header>
 
@@ -92,7 +123,7 @@
       <div class="board-heading">
         <div><h2>Medication reconciliation</h2><p class="muted">Review your recorded medicines. Contact your care team if anything is missing or incorrect.</p></div>
       </div>
-      <section class="medication-board" aria-label="Three-column medication reconciliation board">
+      <section id="medication-board" class="medication-board" aria-label="Three-column medication reconciliation board">
         <section class="lane" aria-labelledby="active-title"><div class="lane-head"><h2 id="active-title">Active</h2><span class="count" id="active-count">0</span></div><div id="active-medications"><p class="empty">Loading medications…</p></div></section>
         <section class="lane" aria-labelledby="stopped-title"><div class="lane-head"><h2 id="stopped-title">Stopped</h2><span class="count" id="stopped-count">0</span></div><div id="stopped-medications"><p class="empty">No stopped medications recorded</p></div></section>
         <section class="lane" aria-labelledby="completed-title"><div class="lane-head"><h2 id="completed-title">Completed</h2><span class="count" id="completed-count">0</span></div><div id="completed-medications"><p class="empty">No completed medications recorded</p></div></section>
@@ -126,7 +157,7 @@
         </section>
       </section>
 
-      <section class="section-block">
+      <section id="ips-summary" class="section-block">
         <h2>International Patient Summary</h2>
         <div class="summary-grid">
           <section class="panel"><h3>Problems</h3><ul id="problems"></ul></section>
@@ -136,7 +167,7 @@
         </div>
       </section>
 
-      <section class="form-panel section-block">
+      <section id="health-link" class="form-panel section-block">
         <h2>SMART Health Link</h2>
         <p class="muted">Creates an encrypted International Patient Summary and hosts it on the public SHL demo server so you can scan the QR code.</p>
         <p><button id="share" type="button">Create health link</button></p>
@@ -147,6 +178,7 @@
     </section>
     <p id="error" class="error" hidden role="alert"></p>
   </main>
+  <footer class="cu-footer"><div class="cu-container cu-footer-inner"><span>Patient-facing SMART on FHIR demonstration</span><span>Medication information is provided by your connected health system.</span></div></footer>
   <script>
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
