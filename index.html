@@ -465,7 +465,7 @@
       for (var i = 0; i < codings.length; i++) {
         var coding = codings[i];
         var system = String(coding.system || "").toLowerCase();
-        if ((system.indexOf("rxnorm") !== -1 || system.indexOf("nlm.nih.gov/research/umls/rxnorm") !== -1) && /^\\d+$/.test(String(coding.code || ""))) {
+        if ((system.indexOf("rxnorm") !== -1 || system.indexOf("nlm.nih.gov/research/umls/rxnorm") !== -1) && /^\d+$/.test(String(coding.code || ""))) {
           return String(coding.code);
         }
       }
@@ -475,9 +475,9 @@
     function medicationSearchName(item) {
       var name = medicationLabel(item);
       return name
-        .replace(/\\b\\d+(?:\\.\\d+)?\\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\\b/gi, " ")
-        .replace(/\\b(oral|tablet|tablets|capsule|capsules|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\\b/gi, " ")
-        .replace(/[(),\\[\\]]/g, " ").replace(/\\s+/g, " ").trim() || name;
+        .replace(/\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\b/gi, " ")
+        .replace(/\b(oral|tablet|tablets|capsule|capsules|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\b/gi, " ")
+        .replace(/[(),\[\]]/g, " ").replace(/\s+/g, " ").trim() || name;
     }
 
     function packageInsertSearchUrl(item) {
