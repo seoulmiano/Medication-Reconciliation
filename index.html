@@ -505,7 +505,7 @@
       row.className = "label-row";
       row.setAttribute("aria-live", "polite");
       var heading = document.createElement("strong");
-      heading.textContent = "Package insert PDFs";
+      heading.textContent = "Package insert / DailyMed label";
       row.appendChild(heading);
       var status = document.createElement("p");
       status.className = "label-note";
@@ -534,7 +534,7 @@
           link.href = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + encodeURIComponent(label.setid);
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " · View DailyMed label (PDF)";
+          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " · Open on DailyMed";
           options.appendChild(link);
         });
         row.appendChild(options);
