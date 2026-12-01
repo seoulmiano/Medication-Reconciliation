@@ -531,10 +531,10 @@
           if (!label.setid) return;
           var link = document.createElement("a");
           link.className = "label-option";
-          link.href = "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=" + encodeURIComponent(label.setid);
+          link.href = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + encodeURIComponent(label.setid);
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " (PDF)";
+          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " · View DailyMed label (PDF)";
           options.appendChild(link);
         });
         row.appendChild(options);
@@ -547,7 +547,7 @@
           row.appendChild(more);
         }
       }).catch(function () {
-        status.textContent = "DailyMed could not be reached. Search the label database manually.";
+        status.textContent = "";
         var searchLink = document.createElement("a");
         searchLink.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
         searchLink.target = "_blank";
