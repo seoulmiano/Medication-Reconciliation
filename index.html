@@ -65,6 +65,11 @@
   .med-card:last-child { margin-bottom:0; }
   .med-card p { margin:5px 0; }
   .med-meta { color:var(--muted); font-size:.88rem; }
+  .label-row { margin-top:9px; padding-top:9px; border-top:1px solid #e1e4e8; font-size:.88rem; }
+  .label-row a { display:inline-block; margin:3px 8px 3px 0; font-weight:700; }
+  .label-row .label-options { display:grid; gap:5px; margin-top:6px; }
+  .label-row .label-option { overflow-wrap:anywhere; }
+  .label-row .label-note { color:var(--muted); font-size:.8rem; margin-top:5px; }
   .refill-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #e1e4e8; }
   .refill-count { font-size:.9rem; font-weight:700; color:var(--cu-navy); }
   .empty { color:var(--muted); font-size:.92rem; padding:8px 2px; }
@@ -121,7 +126,7 @@
       </section>
 
       <div class="board-heading">
-        <div><h2>Medication reconciliation</h2><p class="muted">Review your recorded medicines. Contact your care team if anything is missing or incorrect.</p></div>
+        <div><h2>Medication reconciliation</h2><p class="muted">Review your recorded medicines. Contact your care team if anything is missing or incorrect.</p><p class="hint">Package insert PDFs are retrieved from the National Library of Medicine’s DailyMed labeling database. Current DailyMed labeling is not always identical to the last FDA-approved labeling; confirm the exact strength, dosage form, and manufacturer.</p></div>
       </div>
       <section id="medication-board" class="medication-board" aria-label="Three-column medication reconciliation board">
         <section class="lane" aria-labelledby="active-title"><div class="lane-head"><h2 id="active-title">Active</h2><span class="count" id="active-count">0</span></div><div id="active-medications"><p class="empty">Loading medications…</p></div></section>
@@ -448,6 +453,110 @@
     }
 
 
+    // DailyMed provides current Structured Product Labeling (SPL) records and
+    // downloadable PDFs. Prefer an exact product-level RxNorm code when present;
+    // otherwise search by the medication name and let the patient choose the
+    // matching strength, dosage form, and manufacturer from the returned labels.
+    var packageInsertCache = {};
+
+    function medicationRxCui(item) {
+      var concept = item.medicationCodeableConcept;
+      var codings = concept && Array.isArray(concept.coding) ? concept.coding : [];
+      for (var i = 0; i < codings.length; i++) {
+        var coding = codings[i];
+        var system = String(coding.system || "").toLowerCase();
+        if ((system.indexOf("rxnorm") !== -1 || system.indexOf("nlm.nih.gov/research/umls/rxnorm") !== -1) && /^\\d+$/.test(String(coding.code || ""))) {
+          return String(coding.code);
+        }
+      }
+      return "";
+    }
+
+    function medicationSearchName(item) {
+      var name = medicationLabel(item);
+      return name
+        .replace(/\\b\\d+(?:\\.\\d+)?\\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\\b/gi, " ")
+        .replace(/\\b(oral|tablet|tablets|capsule|capsules|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\\b/gi, " ")
+        .replace(/[(),\\[\\]]/g, " ").replace(/\\s+/g, " ").trim() || name;
+    }
+
+    function packageInsertSearchUrl(item) {
+      var rxcui = medicationRxCui(item);
+      var term = medicationSearchName(item);
+      var query = rxcui ? "rxcui=" + encodeURIComponent(rxcui) : "drug_name=" + encodeURIComponent(term);
+      return "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?" + query + "&pagesize=10&page=1";
+    }
+
+    function getPackageInsertResults(item) {
+      var url = packageInsertSearchUrl(item);
+      if (!packageInsertCache[url]) {
+        packageInsertCache[url] = fetch(url, { headers: { Accept: "application/json" } })
+          .then(function (response) {
+            if (!response.ok) throw new Error("DailyMed returned " + response.status);
+            return response.json();
+          })
+          .then(function (payload) { return Array.isArray(payload.data) ? payload.data : []; });
+      }
+      return packageInsertCache[url];
+    }
+
+    function appendPackageInsertLinks(item, card) {
+      var row = document.createElement("div");
+      row.className = "label-row";
+      row.setAttribute("aria-live", "polite");
+      var heading = document.createElement("strong");
+      heading.textContent = "Package insert PDFs";
+      row.appendChild(heading);
+      var status = document.createElement("p");
+      status.className = "label-note";
+      status.textContent = "Searching DailyMed…";
+      row.appendChild(status);
+      card.appendChild(row);
+
+      getPackageInsertResults(item).then(function (labels) {
+        status.textContent = "Select the label matching this medicine’s strength, form, and manufacturer.";
+        if (!labels.length) {
+          status.textContent = "No matching label was returned. Search DailyMed to check manually.";
+          var searchLink = document.createElement("a");
+          searchLink.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
+          searchLink.target = "_blank";
+          searchLink.rel = "noopener noreferrer";
+          searchLink.textContent = "Search DailyMed";
+          row.appendChild(searchLink);
+          return;
+        }
+        var options = document.createElement("div");
+        options.className = "label-options";
+        labels.slice(0, 6).forEach(function (label) {
+          if (!label.setid) return;
+          var link = document.createElement("a");
+          link.className = "label-option";
+          link.href = "https://dailymed.nlm.nih.gov/dailymed/downloadpdffile.cfm?setId=" + encodeURIComponent(label.setid);
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " (PDF)";
+          options.appendChild(link);
+        });
+        row.appendChild(options);
+        if (labels.length > 6) {
+          var more = document.createElement("a");
+          more.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
+          more.target = "_blank";
+          more.rel = "noopener noreferrer";
+          more.textContent = "See all matching labels";
+          row.appendChild(more);
+        }
+      }).catch(function () {
+        status.textContent = "DailyMed could not be reached. Search the label database manually.";
+        var searchLink = document.createElement("a");
+        searchLink.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
+        searchLink.target = "_blank";
+        searchLink.rel = "noopener noreferrer";
+        searchLink.textContent = "Search DailyMed";
+        row.appendChild(searchLink);
+      });
+    }
+
     function medicationStatus(item, isStatement) {
       var status = String(item.status || "").toLowerCase();
       if (status === "stopped" || status === "not-taken" || status === "entered-in-error") return "stopped";
@@ -485,6 +594,7 @@
           var meta = document.createElement("p"); meta.className = "med-meta";
           meta.textContent = (entry.kind === "statement" ? "Patient-reported" : "Medication request") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
           card.appendChild(meta);
+          appendPackageInsertLinks(item, card);
           if (group === "active" && entry.kind === "request") {
             var repeats = item.dispenseRequest && item.dispenseRequest.numberOfRepeatsAllowed;
             var dispenses = (data.medicationDispenses || []).filter(function (d) {
