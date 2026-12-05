@@ -3,201 +3,396 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
-  <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <meta name="theme-color" content="#184A45">
+  <title>My medicines | SMART Patient App</title>
+  <!-- Open connections early so the first lookups feel instant. -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://clinicaltables.nlm.nih.gov" crossorigin>
+  <link rel="preconnect" href="https://dailymed.nlm.nih.gov" crossorigin>
+  <link rel="preconnect" href="https://api.fda.gov" crossorigin>
+  <script defer src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
-
   :root {
     color-scheme: light;
-    --cu-blue:#005CA9; --cu-navy:#00235D; --cu-light-blue:#6CADDE;
-    --cu-gray:#828282; --cu-light-gray:#F4F5F7; --cu-border-gray:#C8C8C8;
-    --cu-white:#FFFFFF; --cu-text:#1A1A1A;
-    --font-body:"Proxima Nova","Helvetica Neue",Arial,sans-serif;
-    --font-display:"Conduit ITC","Arial Narrow",Impact,sans-serif;
-    --ink:var(--cu-text); --muted:#555f6b; --line:var(--cu-border-gray);
-    --surface:var(--cu-white); --canvas:var(--cu-white); --blue:var(--cu-blue);
-    --blue-soft:#e8f2fa; --red:#9f2d2d; --green:#176b45;
+    /* Pantone "Forest Biome" #184A45 is the main color. */
+    --brand:#184A45; --brand-dark:#0E2F2B; --brand-mid:#2B6B63; --brand-soft:#E6F0EE; --brand-tint:#F3F8F7;
+    --accent:#E0A43A; --focus:#E0A43A;
+    --ink:#16211F; --muted:#4A5856; --line:#C9D6D3; --surface:#FFFFFF; --canvas:#F6F9F8;
+    --red:#A12D2D; --red-soft:#FBECEC; --green:#1D6B3F;
+    --radius:12px; --shadow:0 1px 2px rgba(14,47,43,.06),0 4px 14px rgba(14,47,43,.06);
+    --font-body:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    --fast:160ms; --ease:cubic-bezier(.2,.7,.2,1);
   }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:var(--font-body); color:var(--cu-text); background:var(--cu-white); line-height:1.6; }
-  a { color:var(--cu-blue); }
-  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid var(--cu-light-blue); outline-offset:2px; }
-  .cu-utility-bar { background:var(--cu-navy); color:var(--cu-white); font-size:.85rem; padding:8px 0; text-align:right; }
-  .cu-container { max-width:1200px; margin:0 auto; padding:0 24px; }
-  .cu-utility-bar .cu-container { font-weight:600; letter-spacing:.03em; }
-  .cu-header { background:var(--cu-white); border-bottom:4px solid var(--cu-blue); padding:18px 0; }
-  .cu-header-inner { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; }
-  .cu-wordmark { display:block; color:var(--cu-blue); font-size:1.55rem; font-weight:800; letter-spacing:1.5px; line-height:1; text-decoration:none; }
-  .cu-submark { display:block; color:var(--cu-navy); font-size:.68rem; font-weight:700; letter-spacing:2.2px; margin-top:5px; }
-  .cu-nav { display:flex; flex-wrap:wrap; gap:10px 24px; }
-  .cu-nav a { color:var(--cu-navy); text-decoration:none; font-weight:700; font-size:.96rem; }
-  .cu-nav a:hover { color:var(--cu-blue); text-decoration:underline; }
-  main { width:min(1200px,100% - 32px); margin:0 auto; padding:0 0 56px; }
-  .page-head { background:linear-gradient(135deg,var(--cu-navy) 0%,var(--cu-blue) 100%); color:var(--cu-white); padding:42px 38px; margin:0 0 24px; display:flex; justify-content:space-between; align-items:center; gap:18px; }
-  .page-head h1 { font-family:var(--font-display); font-size:clamp(2rem,4vw,3rem); text-transform:uppercase; line-height:1.1; max-width:750px; margin:0 0 8px; letter-spacing:.02em; }
-  .page-head .muted { color:#e7f2fb; font-size:1.05rem; }
-  .page-head > a { display:inline-block; background:var(--cu-white); color:var(--cu-navy); font-weight:700; padding:10px 22px; text-decoration:none; border-radius:2px; white-space:nowrap; }
-  .page-head > a:hover { background:var(--cu-light-blue); }
-  h2 { color:var(--cu-navy); font-size:1.35rem; margin:0 0 12px; }
-  h3 { color:var(--cu-navy); font-size:1.05rem; margin:0 0 6px; }
-  p { margin:.35rem 0 .75rem; }
-  button,input,select,textarea { font:inherit; }
-  button { border:1px solid var(--cu-blue); background:var(--cu-blue); color:white; border-radius:2px; padding:10px 16px; cursor:pointer; font-weight:700; transition:background-color .2s ease,border-color .2s ease; }
-  button:hover { background:var(--cu-navy); border-color:var(--cu-navy); }
-  button.secondary { background:white; color:var(--cu-blue); }
-  button.secondary:hover { background:var(--blue-soft); color:var(--cu-navy); }
-  button:disabled { opacity:.55; cursor:not-allowed; }
-  .muted,.hint { color:var(--muted); font-size:.92rem; }
-  .panel,.appointment-dialog,.lane,.form-panel { background:var(--cu-light-gray); border:1px solid var(--line); border-radius:0; box-shadow:none; }
-  .appointment-dialog { display:block; position:relative; width:100%; max-width:none; margin:0 0 22px; padding:18px 20px; border:1px solid var(--line); border-left:5px solid var(--cu-blue); }
-  .appointment-dialog::backdrop { background:transparent; }
-  .appointment-top { display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .appointment-date { color:var(--cu-navy); font-weight:700; }
-  .patient-strip { padding:16px 18px; margin-bottom:22px; border-top:4px solid var(--cu-blue); }
-  .patient-strip strong { display:block; color:var(--cu-navy); }
-  .board-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:28px 0 12px; }
-  .medication-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; align-items:start; }
-  .lane { min-width:0; padding:16px; border-top:4px solid var(--cu-blue); }
-  .lane-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-  .count { background:#e1e8ef; border-radius:0; padding:2px 9px; color:var(--cu-navy); font-size:.82rem; font-weight:700; }
-  .med-card { border:1px solid var(--line); border-left:3px solid var(--cu-light-blue); border-radius:0; padding:14px; margin-bottom:10px; background:var(--cu-white); }
-  .med-card:last-child { margin-bottom:0; }
-  .med-card p { margin:5px 0; }
-  .med-meta { color:var(--muted); font-size:.88rem; }
-  .label-row { margin-top:9px; padding-top:9px; border-top:1px solid #e1e4e8; font-size:.88rem; }
-  .label-row a { display:inline-block; margin:3px 8px 3px 0; font-weight:700; }
-  .label-row .label-options { display:grid; gap:5px; margin-top:6px; }
-  .label-row .label-option { overflow-wrap:anywhere; }
-  .label-row .label-note { color:var(--muted); font-size:.8rem; margin-top:5px; }
-  .refill-row { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:10px; padding-top:9px; border-top:1px solid #e1e4e8; }
-  .refill-count { font-size:.9rem; font-weight:700; color:var(--cu-navy); }
-  .empty { color:var(--muted); font-size:.92rem; padding:8px 2px; }
-  .tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-top:24px; }
-  .form-panel { padding:20px; min-width:0; border-top:4px solid var(--cu-blue); }
-  .field { display:grid; gap:5px; margin:12px 0; }
-  .field label { color:var(--cu-navy); font-weight:700; font-size:.92rem; }
-  input,select,textarea { width:100%; min-width:0; padding:10px 11px; border:1px solid #aeb8c2; border-radius:2px; background:white; color:var(--ink); }
-  textarea { min-height:92px; resize:vertical; }
-  .form-status { min-height:1.4em; margin-top:8px; color:var(--muted); font-size:.9rem; }
+  html { scroll-behavior:smooth; scroll-padding-top:96px; }
+  body { font:18px/1.6 var(--font-body); color:var(--ink); background:var(--canvas); -webkit-font-smoothing:antialiased; }
+  a { color:var(--brand); font-weight:700; }
+  :focus-visible { outline:3px solid var(--focus); outline-offset:2px; border-radius:6px; }
+  h1,h2,h3 { color:var(--brand-dark); line-height:1.25; }
+  h2 { font-size:1.4rem; } h3 { font-size:1.12rem; margin-bottom:4px; }
+  p { margin:.35rem 0 .7rem; }
+  ul { padding-left:1.2rem; }
+  .hidden { display:none !important; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+
+  /* ---------- Top bar: brand, page links, and Sign out together ---------- */
+  .topbar { position:sticky; top:0; z-index:20; background:var(--brand); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+  .topbar-inner { max-width:1200px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; }
+  .brand { color:#fff; text-decoration:none; font-size:1.25rem; font-weight:800; letter-spacing:.02em; line-height:1.1; }
+  .brand small { display:block; font-size:.72rem; font-weight:600; letter-spacing:.12em; opacity:.85; text-transform:uppercase; }
+  .nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+  .nav a, .nav button { color:#fff; background:transparent; border:0; text-decoration:none; font:inherit; font-weight:700; font-size:1rem; padding:10px 14px; border-radius:999px; cursor:pointer; min-height:44px; transition:background-color var(--fast) var(--ease); }
+  .nav a:hover, .nav button:hover { background:rgba(255,255,255,.14); }
+  .nav .nav-signout { background:#fff; color:var(--brand); margin-left:6px; }
+  .nav .nav-signout:hover { background:var(--brand-soft); }
+
+  main { max-width:1200px; margin:0 auto; padding:24px 20px 56px; }
+  .hero { background:linear-gradient(135deg,var(--brand-dark),var(--brand) 60%,var(--brand-mid)); color:#fff; border-radius:var(--radius); padding:28px; margin-bottom:20px; }
+  .hero h1 { color:#fff; font-size:clamp(1.7rem,4vw,2.4rem); }
+  .hero p { color:#E3F0ED; font-size:1.05rem; margin:.3rem 0 0; }
+  .who { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:1rem; }
+  .who span { background:rgba(255,255,255,.13); padding:4px 12px; border-radius:999px; }
+
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+  .muted,.hint { color:var(--muted); font-size:.95rem; }
   .error { color:var(--red); } .success { color:var(--green); }
-  .section-block { margin-top:28px; }
+
+  /* ---------- Buttons and fields: big and easy to tap ---------- */
+  button, input, select, textarea { font:inherit; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:10px 18px; border-radius:10px; border:2px solid var(--brand); background:var(--brand); color:#fff; font-weight:700; cursor:pointer; text-decoration:none; transition:background-color var(--fast) var(--ease),transform var(--fast) var(--ease); }
+  .btn:hover { background:var(--brand-dark); border-color:var(--brand-dark); }
+  .btn:active { transform:scale(.98); }
+  .btn.secondary { background:#fff; color:var(--brand); }
+  .btn.secondary:hover { background:var(--brand-soft); }
+  .btn.small { min-height:40px; padding:6px 12px; font-size:.95rem; }
+  .btn:disabled { opacity:.55; cursor:not-allowed; }
+  .btn-row { display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; }
+  .field { display:grid; gap:6px; margin:14px 0; position:relative; }
+  .field > label, .field-label { color:var(--brand-dark); font-weight:700; }
+  input, select, textarea { width:100%; min-width:0; min-height:50px; padding:10px 14px; border:2px solid #A9BBB7; border-radius:10px; background:#fff; color:var(--ink); transition:border-color var(--fast) var(--ease); }
+  input:focus, select:focus, textarea:focus { border-color:var(--brand); }
+  textarea { min-height:110px; resize:vertical; }
+  .form-status { min-height:1.5em; margin-top:10px; font-weight:600; }
+
+  /* ---------- Collapsible sections ---------- */
+  .fold { margin-bottom:18px; }
+  .fold-head { display:flex; align-items:center; gap:10px; }
+  .fold-toggle { flex:1; display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:60px; padding:14px 20px; background:none; border:0; text-align:left; cursor:pointer; color:var(--brand-dark); font:inherit; font-size:1.35rem; font-weight:800; border-radius:var(--radius); }
+  .fold-toggle:hover { background:var(--brand-tint); }
+  .fold-toggle .chev { flex:none; width:36px; height:36px; border-radius:50%; background:var(--brand-soft); display:grid; place-items:center; transition:transform 200ms var(--ease); }
+  .fold-toggle .chev::before { content:""; width:10px; height:10px; border-right:3px solid var(--brand); border-bottom:3px solid var(--brand); transform:translateY(-2px) rotate(45deg); }
+  .fold-toggle .state { font-size:.9rem; font-weight:600; color:var(--muted); margin-left:auto; margin-right:10px; }
+  .fold.closed .chev { transform:rotate(-90deg); }
+  .fold-body { display:grid; grid-template-rows:1fr; transition:grid-template-rows 220ms var(--ease); }
+  .fold.closed .fold-body { grid-template-rows:0fr; }
+  .fold-inner { overflow:hidden; min-height:0; }
+  .fold-pad { padding:0 20px 20px; }
+  .fold-tools { display:flex; justify-content:flex-end; margin:-6px 0 12px; }
+
+  /* ---------- Medication board ---------- */
+  .dx-panel { background:var(--brand-tint); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+  .dx-list { list-style:none; padding:0; display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .chip { display:inline-flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:.95rem; }
+  .code { white-space:nowrap; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-weight:700; background:var(--brand); color:#fff; border-radius:6px; padding:1px 7px; font-size:.85rem; letter-spacing:.02em; }
+  .code.guess { background:#fff; color:var(--brand); border:2px dashed var(--brand); padding:0 6px; }
+  .medication-board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start; }
+  .lane { background:var(--canvas); border:1px solid var(--line); border-radius:10px; min-width:0; }
+  .lane .fold-toggle { font-size:1.15rem; min-height:54px; padding:10px 14px; }
+  .lane .fold-pad { padding:0 12px 12px; }
+  .count { background:var(--brand); color:#fff; border-radius:999px; padding:1px 10px; font-size:.9rem; margin-left:8px; }
+  .med-card { background:#fff; border:1px solid var(--line); border-left:5px solid var(--brand); border-radius:10px; padding:14px; margin-bottom:10px; animation:rise 180ms var(--ease) both; }
+  .med-card:last-child { margin-bottom:0; }
+  .med-card h3 { font-size:1.15rem; }
+  .med-meta { color:var(--muted); font-size:.9rem; }
+  .med-for { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0; font-size:.98rem; }
+  .med-for strong { color:var(--brand-dark); }
+  .refill-count { font-weight:700; color:var(--brand-dark); }
+  .empty { color:var(--muted); padding:8px 2px; }
+
+  .tools-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
+  .tools-grid > .fold { margin-bottom:0; }
   .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-  .summary-grid section { padding:16px; border-top:3px solid var(--cu-blue); }
-  ul { margin:.2rem 0 0; padding-left:1.2rem; }
+  .summary-grid section { padding:16px; }
   #qr { display:none; margin-top:.75rem; }
   #share-link { min-height:72px; }
-  .hidden { display:none !important; }
-  .cu-footer { background:var(--cu-navy); color:var(--cu-white); padding:28px 0; font-size:.9rem; }
-  .cu-footer-inner { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
-  .cu-footer a { color:var(--cu-light-blue); }
-  @media(max-width:850px) { .medication-board { grid-template-columns:1fr; } .tools-grid,.summary-grid { grid-template-columns:1fr; } }
-  @media(max-width:600px) { .cu-container { padding:0 16px; } .cu-header-inner { align-items:flex-start; flex-direction:column; } .cu-nav { gap:8px 16px; } .page-head { padding:30px 22px; align-items:flex-start; flex-direction:column; } .appointment-top,.board-heading { align-items:flex-start; flex-direction:column; } }
-  @media(max-width:520px) { main { width:min(100% - 22px,1200px); padding-top:0; } }
 
+  /* ---------- Live suggestion list (medicines and diagnoses) ---------- */
+  .suggest { position:absolute; left:0; right:0; top:100%; z-index:15; background:#fff; border:2px solid var(--brand); border-radius:10px; box-shadow:0 10px 30px rgba(14,47,43,.18); margin-top:4px; max-height:360px; overflow:auto; list-style:none; padding:4px; animation:pop 140ms var(--ease) both; }
+  .suggest li { padding:10px 12px; border-radius:8px; cursor:pointer; line-height:1.3; }
+  .suggest li[aria-selected="true"], .suggest li:hover { background:var(--brand-soft); }
+  .suggest .s-name { display:block; font-size:1.15rem; font-weight:800; color:var(--brand-dark); }
+  .suggest .s-sub { display:block; font-size:.95rem; color:var(--muted); }
+  .suggest .s-note { padding:10px 12px; color:var(--muted); cursor:default; }
+  .strengths { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+  .strengths button { min-height:44px; padding:6px 14px; border-radius:999px; border:2px solid var(--brand); background:#fff; color:var(--brand); font-weight:700; cursor:pointer; }
+  .strengths button[aria-pressed="true"] { background:var(--brand); color:#fff; }
+  .picked { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; list-style:none; padding:0; }
+  .picked .chip button { border:0; background:none; color:var(--red); font-weight:800; font-size:1.1rem; cursor:pointer; min-width:32px; min-height:32px; }
+  .photo-preview { display:flex; align-items:center; gap:12px; margin-top:8px; }
+  .photo-preview img { width:96px; height:96px; object-fit:cover; border-radius:10px; border:2px solid var(--line); }
+
+  /* ---------- Pop-out windows (DailyMed and camera) ---------- */
+  dialog.pop { border:0; padding:0; border-radius:16px; width:min(760px,calc(100% - 24px)); max-height:calc(100vh - 40px); box-shadow:0 20px 60px rgba(0,0,0,.3); color:var(--ink); }
+  dialog.pop[open] { animation:pop 180ms var(--ease) both; }
+  dialog.pop::backdrop { background:rgba(14,47,43,.55); animation:fade 180ms ease both; }
+  .pop-head { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--brand); color:#fff; padding:14px 18px; z-index:1; }
+  .pop-head h2 { color:#fff; font-size:1.25rem; }
+  .pop-close { min-width:48px; min-height:48px; border-radius:50%; border:2px solid #fff; background:transparent; color:#fff; font-size:1.5rem; font-weight:800; cursor:pointer; }
+  .pop-close:hover { background:rgba(255,255,255,.15); }
+  .pop-body { padding:18px; overflow:auto; }
+  .label-list { display:grid; gap:8px; margin-top:8px; }
+  .label-pick { text-align:left; width:100%; padding:12px 14px; border:2px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; font:inherit; transition:border-color var(--fast) var(--ease),background-color var(--fast) var(--ease); }
+  .label-pick:hover { border-color:var(--brand); background:var(--brand-tint); }
+  .label-pick strong { display:block; color:var(--brand-dark); }
+  .label-sec { border-top:1px solid var(--line); padding:12px 0; }
+  .label-sec h3 { font-size:1.1rem; }
+  .label-sec p { white-space:pre-line; }
+  .camera-box { position:relative; background:#000; border-radius:12px; overflow:hidden; aspect-ratio:4/3; }
+  .camera-box video { width:100%; height:100%; object-fit:cover; display:block; }
+  .camera-box .aim { position:absolute; inset:22% 12%; border:4px solid var(--accent); border-radius:14px; box-shadow:0 0 0 999px rgba(0,0,0,.25); pointer-events:none; }
+  .camera-msg { font-size:1.05rem; font-weight:600; margin:12px 0; }
+  .camera-msg.error { background:var(--red-soft); border-radius:10px; padding:12px 14px; }
+
+  /* ---------- Loading and motion ---------- */
+  .skeleton { height:86px; border-radius:10px; margin-bottom:10px; background:linear-gradient(90deg,#E8EFED 25%,#F4F8F7 50%,#E8EFED 75%); background-size:200% 100%; animation:shimmer 1.1s linear infinite; }
+  .spinner { display:inline-block; width:18px; height:18px; border:3px solid var(--brand-soft); border-top-color:var(--brand); border-radius:50%; animation:spin .7s linear infinite; vertical-align:-3px; margin-right:6px; }
+  @keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  @keyframes pop { from { opacity:0; transform:translateY(8px) scale(.98); } to { opacity:1; transform:none; } }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  @keyframes shimmer { to { background-position:-200% 0; } }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #record { animation:fade 200ms ease both; }
+  @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration:1ms !important; animation-iteration-count:1 !important; transition-duration:1ms !important; } html { scroll-behavior:auto; } }
+
+  .footer { background:var(--brand-dark); color:#E3F0ED; padding:24px 20px; font-size:.95rem; }
+  .footer-inner { max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+
+  @media (max-width:900px) { .medication-board,.tools-grid,.summary-grid { grid-template-columns:1fr; } }
+  @media (max-width:600px) { body { font-size:17px; } .topbar { position:static; } html { scroll-padding-top:8px; } .topbar-inner { padding:8px 12px; gap:6px; } .nav { flex-wrap:nowrap; overflow-x:auto; width:100%; } .nav a,.nav button { white-space:nowrap; } .nav a,.nav button { padding:8px 10px; font-size:.95rem; } main { padding:16px 12px 40px; } .hero { padding:20px; } .fold-pad { padding:0 14px 16px; } .fold-toggle { padding:12px 14px; font-size:1.2rem; } .pop-body { padding:14px; } }
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="My medicines home">My Medicines<small>Medication check</small></a>
+      <nav class="nav" aria-label="Main">
+        <a href="#meds-section">Medications</a>
+        <a href="#summary-section">Health summary</a>
+        <a href="#link-section">Health link</a>
+        <button type="button" id="sign-out" class="nav-signout hidden">Sign out</button>
+        <a href="./launch.html" id="sign-in-link" class="nav-signout">Sign in</a>
+      </nav>
+    </div>
+  </header>
 
-  <div class="cu-utility-bar"><div class="cu-container">PATIENT HEALTH PORTAL</div></div>
-  <header class="cu-header"><div class="cu-container cu-header-inner"><a class="cu-wordmark" href="./" aria-label="Patient health home">PATIENT HEALTH<span class="cu-submark">MEDICATION RECONCILIATION</span></a><nav class="cu-nav" aria-label="Main navigation"><a href="#medication-board">Medications</a><a href="#ips-summary">Health summary</a><a href="#health-link">Health link</a></nav></div></header>
   <main>
-    <header class="page-head">
-      <div><p class="cu-eyebrow">YOUR HEALTH, YOUR VOICE</p><h1>My health record</h1><p class="muted">Your medication list and patient-reported updates</p></div>
-      <a href="./" id="sign-out">Sign out</a>
-    </header>
-
-    <section id="signed-out" class="panel" style="padding:18px">
-      <p>Sign in as the patient to view your health record and medication information.</p>
-      <p><a href="./launch.html">Sign in</a> · <a href="./health.html">Health check</a></p>
+    <section class="hero">
+      <h1>My medicines</h1>
+      <p>See your medicines. Tell your care team about changes.</p>
+      <div class="who" id="identity" aria-live="polite"></div>
     </section>
 
-    <section id="record" hidden>
-      <dialog id="appointment-dialog" class="appointment-dialog" open aria-labelledby="appointment-title">
-        <div class="appointment-top">
-          <div><h2 id="appointment-title">Next follow-up appointment</h2><p id="appointment-detail" class="appointment-date">Checking your appointment schedule…</p><p id="appointment-location" class="muted"></p></div>
-          <button type="button" class="secondary" id="dismiss-appointment" aria-label="Dismiss appointment reminder">Dismiss</button>
-        </div>
-      </dialog>
+    <section id="signed-out" class="card" style="padding:20px">
+      <h2>Please sign in</h2>
+      <p>Sign in to see your medicines and health record.</p>
+      <p class="btn-row"><a class="btn" href="./launch.html">Sign in</a> <a class="btn secondary" href="./health.html">Check the site</a></p>
+    </section>
 
-      <section class="panel patient-strip">
-        <strong id="identity">Patient details</strong>
-        <span class="muted">Medication changes entered here are recorded as patient-reported information and are not prescriptions.</span>
+    <div id="loading" class="hidden" aria-live="polite">
+      <p class="muted"><span class="spinner" aria-hidden="true"></span>Loading your record…</p>
+      <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+
+    <div id="record" hidden>
+      <div class="fold-tools"><button type="button" class="btn secondary small" id="toggle-all">Close all sections</button></div>
+
+      <section class="fold card" data-fold="appointment" id="appointment-section">
+        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Next visit<span class="chev" aria-hidden="true"></span></button></h2>
+        <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+          <p id="appointment-detail" style="font-weight:700">Checking your visits…</p>
+          <p id="appointment-location" class="muted"></p>
+        </div></div></div>
       </section>
 
-      <div class="board-heading">
-        <div><h2>Medication reconciliation</h2><p class="muted">Review your recorded medicines. Contact your care team if anything is missing or incorrect.</p><p class="hint">Package insert PDFs are retrieved from the National Library of Medicine’s DailyMed labeling database. Current DailyMed labeling is not always identical to the last FDA-approved labeling; confirm the exact strength, dosage form, and manufacturer.</p></div>
+      <section class="fold card" data-fold="meds" id="meds-section">
+        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">My medicines check<span class="chev" aria-hidden="true"></span></button></h2>
+        <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+          <p>Look over your medicines. Is anything missing or wrong? Tell your care team.</p>
+          <div class="dx-panel">
+            <h3>My health problems (diagnoses)</h3>
+            <p class="hint">Each one shows its ICD-10 code. A code is how doctors name a health problem.</p>
+            <ul id="diagnosis-list" class="dx-list"><li class="muted">Loading…</li></ul>
+          </div>
+          <div id="medication-board" class="medication-board">
+            <section class="lane fold" data-fold="lane-active">
+              <h3 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true"><span>Taking now<span class="count" id="active-count">0</span></span><span class="chev" aria-hidden="true"></span></button></h3>
+              <div class="fold-body"><div class="fold-inner"><div class="fold-pad" id="active-medications"><div class="skeleton"></div></div></div></div>
+            </section>
+            <section class="lane fold" data-fold="lane-stopped">
+              <h3 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true"><span>Stopped<span class="count" id="stopped-count">0</span></span><span class="chev" aria-hidden="true"></span></button></h3>
+              <div class="fold-body"><div class="fold-inner"><div class="fold-pad" id="stopped-medications"></div></div></div>
+            </section>
+            <section class="lane fold" data-fold="lane-completed">
+              <h3 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true"><span>Finished<span class="count" id="completed-count">0</span></span><span class="chev" aria-hidden="true"></span></button></h3>
+              <div class="fold-body"><div class="fold-inner"><div class="fold-pad" id="completed-medications"></div></div></div>
+            </section>
+          </div>
+          <p class="hint" style="margin-top:12px">Tap “Read about this medicine” to see its official label from DailyMed (U.S. National Library of Medicine). Check that the strength and maker match your bottle.</p>
+        </div></div></div>
+      </section>
+
+      <div class="tools-grid">
+        <section class="fold card" data-fold="add" id="add-section">
+          <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Add a medicine<span class="chev" aria-hidden="true"></span></button></h2>
+          <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+            <p class="hint">Add a medicine you buy at the store, or one from a doctor outside this clinic. Your care team will see it. It is not a prescription.</p>
+            <div class="btn-row">
+              <button type="button" class="btn secondary" id="scan-med">Scan barcode or QR code</button>
+              <button type="button" class="btn secondary" id="photo-med">Take a photo of the label</button>
+            </div>
+            <p id="scan-status" class="form-status" role="status"></p>
+            <form id="medication-form" autocomplete="off">
+              <div class="field" data-suggest="med" data-strengths="med-strengths">
+                <label for="med-name">Medicine name *</label>
+                <input id="med-name" name="medName" required maxlength="200" placeholder="Start typing, like “aspirin”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-name-list" aria-describedby="med-name-help">
+                <span id="med-name-help" class="hint">Type 2 or more letters. Then tap your medicine in the list.</span>
+                <ul id="med-name-list" class="suggest hidden" role="listbox" aria-label="Medicine matches"></ul>
+                <div id="med-strengths" class="hidden"><span class="field-label">How strong is it? (tap one)</span><div class="strengths"></div></div>
+              </div>
+              <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="over-the-counter">From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
+              <div class="field"><label for="med-dose">How do you take it?</label><input id="med-dose" name="dose" maxlength="300" placeholder="Like “1 pill in the morning”"></div>
+              <div class="field" data-suggest="icd">
+                <label for="med-dx">What is it for? (diagnosis)</label>
+                <input id="med-dx" maxlength="200" placeholder="Like “high blood pressure”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-dx-list" aria-describedby="med-dx-help">
+                <span id="med-dx-help" class="hint">Type the health problem. Tap a match to add its ICD-10 code. You can add more than one.</span>
+                <ul id="med-dx-list" class="suggest hidden" role="listbox" aria-label="Diagnosis matches"></ul>
+                <ul id="med-dx-picked" class="picked" aria-label="Diagnoses added"></ul>
+              </div>
+              <div class="field"><label for="med-start">When did you start?</label><input id="med-start" name="start" type="date"></div>
+              <div class="field"><label for="med-notes">Anything else?</label><textarea id="med-notes" name="notes" maxlength="1000" placeholder="Doctor, pharmacy, or other details"></textarea></div>
+              <div id="med-photo-preview" class="photo-preview hidden"><img alt="Photo of the medicine label"><button type="button" class="btn secondary small" data-remove-photo="med">Remove photo</button></div>
+              <button type="submit" class="btn">Add to my list</button>
+              <p id="medication-status" class="form-status" role="status"></p>
+            </form>
+          </div></div></div>
+        </section>
+
+        <section class="fold card" data-fold="message" id="message-section">
+          <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Message my care team<span class="chev" aria-hidden="true"></span></button></h2>
+          <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+            <p class="hint">Ask a question, ask for a refill, or tell us about a problem. You can add a photo.</p>
+            <form id="message-form" autocomplete="off">
+              <div class="field"><label for="message-topic">Why are you writing? *</label>
+                <select id="message-topic" name="topic">
+                  <option value="medication-question">I have a question about a medicine</option>
+                  <option value="refill-request">I need a refill</option>
+                  <option value="symptom-report">I have a side effect or I feel sick</option>
+                  <option value="cost">My medicine costs too much</option>
+                  <option value="appointment">I need help with a visit</option>
+                  <option value="other">Something else (type it below)</option>
+                </select>
+              </div>
+              <div class="field hidden" id="message-other-field"><label for="message-other">Tell us your reason *</label><input id="message-other" maxlength="200" placeholder="Type your reason in your own words"></div>
+              <div class="field" data-suggest="med-simple">
+                <label for="message-medication">Which medicine? (if any)</label>
+                <input id="message-medication" name="medication" maxlength="200" placeholder="Start typing a medicine name" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="message-medication-list">
+                <ul id="message-medication-list" class="suggest hidden" role="listbox" aria-label="Medicine matches"></ul>
+              </div>
+              <div class="field"><label for="message-body">Your message *</label><textarea id="message-body" name="body" required maxlength="4000" placeholder="Tell us what is going on"></textarea></div>
+              <div class="field">
+                <span class="field-label">Photo (if you want)</span>
+                <div class="btn-row">
+                  <button type="button" class="btn secondary" id="message-camera">Take a photo</button>
+                  <label class="btn secondary" for="message-photo">Choose a photo</label>
+                </div>
+                <input id="message-photo" class="sr-only" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+                <span class="hint">JPEG, PNG, or WebP. Up to 5 MB.</span>
+                <div id="message-photo-preview" class="photo-preview hidden"><img alt="Photo you added"><button type="button" class="btn secondary small" data-remove-photo="message">Remove photo</button></div>
+              </div>
+              <button type="submit" class="btn">Send message</button>
+              <p id="message-status" class="form-status" role="status"></p>
+            </form>
+            <p class="hint">Not for emergencies. In an emergency, call 911.</p>
+          </div></div></div>
+        </section>
       </div>
-      <section id="medication-board" class="medication-board" aria-label="Three-column medication reconciliation board">
-        <section class="lane" aria-labelledby="active-title"><div class="lane-head"><h2 id="active-title">Active</h2><span class="count" id="active-count">0</span></div><div id="active-medications"><p class="empty">Loading medications…</p></div></section>
-        <section class="lane" aria-labelledby="stopped-title"><div class="lane-head"><h2 id="stopped-title">Stopped</h2><span class="count" id="stopped-count">0</span></div><div id="stopped-medications"><p class="empty">No stopped medications recorded</p></div></section>
-        <section class="lane" aria-labelledby="completed-title"><div class="lane-head"><h2 id="completed-title">Completed</h2><span class="count" id="completed-count">0</span></div><div id="completed-medications"><p class="empty">No completed medications recorded</p></div></section>
+
+      <section class="fold card" data-fold="summary" id="summary-section" style="margin-top:18px">
+        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Health summary<span class="chev" aria-hidden="true"></span></button></h2>
+        <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+          <div class="summary-grid">
+            <section class="card"><h3>Health problems</h3><ul id="problems"></ul></section>
+            <section class="card"><h3>Allergies</h3><ul id="allergies"></ul></section>
+            <section class="card"><h3>Shots (vaccines)</h3><ul id="immunizations"></ul></section>
+            <section class="card"><h3>Test results</h3><ul id="results"></ul></section>
+          </div>
+        </div></div></div>
       </section>
 
-      <section class="tools-grid section-block">
-        <section class="form-panel">
-          <h2>Add a medication</h2>
-          <p class="hint">Add an over-the-counter medicine or a prescription from a clinician/pharmacy outside this health system. This creates a patient-reported MedicationStatement.</p>
-          <form id="medication-form">
-            <div class="field"><label for="med-name">Medication name *</label><input id="med-name" name="medName" required maxlength="200" placeholder="e.g. ibuprofen 200 mg"></div>
-            <div class="field"><label for="med-source">Medication type *</label><select id="med-source" name="source" required><option value="over-the-counter">Over-the-counter</option><option value="out-of-network">Out-of-network prescription</option></select></div>
-            <div class="field"><label for="med-dose">Dose and instructions</label><input id="med-dose" name="dose" maxlength="300" placeholder="e.g. 1 tablet by mouth twice daily"></div>
-            <div class="field"><label for="med-start">Start date</label><input id="med-start" name="start" type="date"></div>
-            <div class="field"><label for="med-notes">Additional details</label><textarea id="med-notes" name="notes" maxlength="1000" placeholder="Prescriber, pharmacy, reason, or other details"></textarea></div>
-            <button type="submit">Add to my medication list</button><p id="medication-status" class="form-status" role="status"></p>
-          </form>
-        </section>
-
-        <section class="form-panel">
-          <h2>Message my care team</h2>
-          <p class="hint">Send a medication-related question, refill request, symptom, or side-effect report. An optional photo can be attached.</p>
-          <form id="message-form">
-            <div class="field"><label for="message-topic">Message type *</label><select id="message-topic" name="topic"><option value="medication-question">Medication question</option><option value="refill-request">Refill request</option><option value="symptom-report">Symptom or side-effect report</option></select></div>
-            <div class="field"><label for="message-medication">Medication (if relevant)</label><input id="message-medication" name="medication" maxlength="200" placeholder="Medication name"></div>
-            <div class="field"><label for="message-body">Message *</label><textarea id="message-body" name="body" required maxlength="4000" placeholder="Describe your question, refill need, symptom, or side effect"></textarea></div>
-            <div class="field"><label for="message-photo">Photo (optional, JPEG/PNG/WebP, max 5 MB)</label><input id="message-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></div>
-            <button type="submit">Send message</button><p id="message-status" class="form-status" role="status"></p>
-          </form>
-          <p class="hint">Messages are saved as FHIR Communication records. Whether they appear in a clinician inbox depends on your health system’s FHIR workflow. Do not use this form for emergencies.</p>
-        </section>
+      <section class="fold card" data-fold="link" id="link-section">
+        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Health link<span class="chev" aria-hidden="true"></span></button></h2>
+        <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
+          <p>Make a safe link to share your health summary. A doctor can scan the code.</p>
+          <p><button id="share" type="button" class="btn">Make a health link</button></p>
+          <p id="share-status" class="muted" role="status"></p>
+          <textarea id="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
+          <p id="qr" aria-label="QR code for the SMART Health Link"></p>
+        </div></div></div>
       </section>
-
-      <section id="ips-summary" class="section-block">
-        <h2>International Patient Summary</h2>
-        <div class="summary-grid">
-          <section class="panel"><h3>Problems</h3><ul id="problems"></ul></section>
-          <section class="panel"><h3>Allergies</h3><ul id="allergies"></ul></section>
-          <section class="panel"><h3>Immunizations</h3><ul id="immunizations"></ul></section>
-          <section class="panel"><h3>Results</h3><ul id="results"></ul></section>
-        </div>
-      </section>
-
-      <section id="health-link" class="form-panel section-block">
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates an encrypted International Patient Summary and hosts it on the public SHL demo server so you can scan the QR code.</p>
-        <p><button id="share" type="button">Create health link</button></p>
-        <p id="share-status" class="muted" role="status"></p>
-        <textarea id="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
-        <p id="qr" aria-label="QR code for the SMART Health Link"></p>
-      </section>
-    </section>
+    </div>
     <p id="error" class="error" hidden role="alert"></p>
   </main>
-  <footer class="cu-footer"><div class="cu-container cu-footer-inner"><span>Patient-facing SMART on FHIR demonstration</span><span>Medication information is provided by your connected health system.</span></div></footer>
+
+  <footer class="footer"><div class="footer-inner"><span>Patient-facing SMART on FHIR demo</span><span>Medicine labels: DailyMed and openFDA. Codes: NLM Clinical Tables.</span></div></footer>
+
+  <!-- Pop-out: medicine label from DailyMed -->
+  <dialog id="label-dialog" class="pop" aria-labelledby="label-title">
+    <div class="pop-head"><h2 id="label-title">About this medicine</h2><button type="button" class="pop-close" data-close aria-label="Close">×</button></div>
+    <div class="pop-body" id="label-body"></div>
+  </dialog>
+
+  <!-- Pop-out: camera for scanning or taking a photo -->
+  <dialog id="camera-dialog" class="pop" aria-labelledby="camera-title">
+    <div class="pop-head"><h2 id="camera-title">Camera</h2><button type="button" class="pop-close" data-close aria-label="Close">×</button></div>
+    <div class="pop-body">
+      <p id="camera-help" class="camera-msg"></p>
+      <div class="camera-box" id="camera-box"><video id="camera-video" playsinline muted></video><div class="aim" id="camera-aim"></div></div>
+      <div class="btn-row">
+        <button type="button" class="btn" id="camera-snap">Take photo</button>
+        <label class="btn secondary" for="camera-file" id="camera-file-label">Use a saved picture instead</label>
+        <input type="file" id="camera-file" class="sr-only" accept="image/*">
+      </div>
+    </div>
+  </dialog>
+
   <script>
+  document.addEventListener("DOMContentLoaded", function () {
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var ICD10_SYSTEM = "http://hl7.org/fhir/sid/icd-10-cm";
+    var RXNORM_SYSTEM = "http://www.nlm.nih.gov/research/umls/rxnorm";
+    var NDC_SYSTEM = "http://hl7.org/fhir/sid/ndc";
+
+    setupFolds();
+
+    // Only show the loading skeleton when a sign-in is in progress.
+    var hasSession = cameBackFromAuth || !!sessionStorage.getItem("SMART_KEY");
+    if (hasSession) {
+      document.getElementById("signed-out").hidden = true;
+      document.getElementById("loading").classList.remove("hidden");
+    }
 
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
       .catch(function (error) {
+        document.getElementById("loading").classList.add("hidden");
+        document.getElementById("signed-out").hidden = false;
         if (cameBackFromAuth) showError(error);
       });
 
-    document.getElementById("sign-out").addEventListener("click", function (event) {
-      event.preventDefault();
+    document.getElementById("sign-out").addEventListener("click", function () {
       sessionStorage.clear();
       location.href = "./";
     });
@@ -208,6 +403,65 @@
       });
     });
 
+    // ================= Collapsible sections =================
+    // Each .fold has a toggle button. Open/closed state is remembered on this device.
+    function setupFolds() {
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem("folds") || "{}"); } catch (e) {}
+      document.querySelectorAll(".fold").forEach(function (fold) {
+        var key = fold.dataset.fold;
+        var button = fold.querySelector(":scope > .fold-head .fold-toggle");
+        var inner = fold.querySelector(":scope > .fold-body > .fold-inner");
+        var id = "fold-" + key;
+        inner.id = id;
+        button.setAttribute("aria-controls", id);
+        setFold(fold, saved[key] !== false, true);
+        button.addEventListener("click", function () {
+          setFold(fold, fold.classList.contains("closed"));
+          saveFolds();
+        });
+      });
+      document.getElementById("toggle-all").addEventListener("click", function () {
+        var anyOpen = Array.prototype.some.call(document.querySelectorAll("#record > .fold, .tools-grid > .fold"), function (f) { return !f.classList.contains("closed"); });
+        document.querySelectorAll("#record > .fold, .tools-grid > .fold").forEach(function (f) { setFold(f, !anyOpen); });
+        saveFolds();
+      });
+      // A link in the top bar opens its section if it was closed.
+      document.querySelectorAll('.nav a[href^="#"]').forEach(function (link) {
+        link.addEventListener("click", function () {
+          var target = document.querySelector(link.getAttribute("href"));
+          if (target && target.classList.contains("fold")) { setFold(target, true); saveFolds(); }
+        });
+      });
+      updateToggleAll();
+    }
+
+    function setFold(fold, open, instant) {
+      var button = fold.querySelector(":scope > .fold-head .fold-toggle");
+      var inner = fold.querySelector(":scope > .fold-body > .fold-inner");
+      if (instant) fold.querySelector(":scope > .fold-body").style.transition = "none";
+      fold.classList.toggle("closed", !open);
+      button.setAttribute("aria-expanded", String(open));
+      // inert keeps keyboard and screen readers out of a closed section.
+      if (open) inner.removeAttribute("inert"); else inner.setAttribute("inert", "");
+      if (instant) requestAnimationFrame(function () { fold.querySelector(":scope > .fold-body").style.transition = ""; });
+      updateToggleAll();
+    }
+
+    function saveFolds() {
+      var state = {};
+      document.querySelectorAll(".fold").forEach(function (f) { state[f.dataset.fold] = !f.classList.contains("closed"); });
+      try { localStorage.setItem("folds", JSON.stringify(state)); } catch (e) {}
+    }
+
+    function updateToggleAll() {
+      var btn = document.getElementById("toggle-all");
+      if (!btn) return;
+      var anyOpen = Array.prototype.some.call(document.querySelectorAll("#record > .fold, .tools-grid > .fold"), function (f) { return !f.classList.contains("closed"); });
+      btn.textContent = anyOpen ? "Close all sections" : "Open all sections";
+    }
+
+    // ================= Load the record =================
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
@@ -225,15 +479,9 @@
         search(client, "Appointment", id)
       ]).then(function (rows) {
         summary = {
-          patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          results: rows[5],
-          medicationStatements: rows[6],
-          medicationDispenses: rows[7],
-          appointments: rows[8]
+          patient: rows[0], problems: rows[1], allergies: rows[2], medications: rows[3],
+          immunizations: rows[4], results: rows[5], medicationStatements: rows[6],
+          medicationDispenses: rows[7], appointments: rows[8]
         };
         return summary;
       });
@@ -251,27 +499,26 @@
     }
 
     function showSummary(data) {
+      document.getElementById("loading").classList.add("hidden");
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
+      document.getElementById("sign-out").classList.remove("hidden");
+      document.getElementById("sign-in-link").classList.add("hidden");
       var patient = data.patient;
-      document.getElementById("identity").textContent = [
-        formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
-      ].join(" · ");
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+      var who = document.getElementById("identity");
+      who.textContent = "";
+      [formatName(patient), patient.gender || "Gender not recorded", patient.birthDate ? "Born " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
+        .forEach(function (text) { var s = document.createElement("span"); s.textContent = text; who.appendChild(s); });
+      fillList("problems", data.problems, function (item, li) { li.appendChild(diagnosisChip(item.code, true)); });
+      fillList("allergies", data.allergies, function (item, li) { li.textContent = codeText(item.code) || "Unnamed"; });
+      fillList("immunizations", data.immunizations, function (item, li) { li.textContent = codeText(item.vaccineCode) || "Unnamed"; });
+      fillList("results", data.results, function (item, li) { li.textContent = resultLine(item); });
+      renderDiagnosisList(data.problems);
       renderMedicationBoard(data);
       renderNextAppointment(data.appointments);
-      document.getElementById("dismiss-appointment").addEventListener("click", function () {
-        document.getElementById("appointment-dialog").close();
-      }, { once: true });
     }
 
-    function fillList(id, items, label) {
+    function fillList(id, items, render) {
       var list = document.getElementById(id);
       list.textContent = "";
       if (!items.length) {
@@ -282,17 +529,941 @@
       }
       items.forEach(function (item) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        render(item, li);
         list.appendChild(li);
       });
     }
 
-    // SMART Health Link: encrypt the IPS, host it on the public SHL demo API,
-    // then put that short manifest URL in the link. Spec:
+    // ================= Diagnoses and ICD-10 codes =================
+    // If a record already carries an ICD-10-CM code we show it as-is. Sandbox
+    // records are usually SNOMED, so we look up the closest ICD-10-CM code by
+    // name with the NLM Clinical Tables API and mark it as "matched by name".
+    var icdLookupCache = {};
+
+    function icdFromCodeable(codeable) {
+      var codings = (codeable && codeable.coding) || [];
+      for (var i = 0; i < codings.length; i++) {
+        var system = String(codings[i].system || "").toLowerCase();
+        if (system.indexOf("icd-10") !== -1 || system.indexOf("icd10") !== -1) {
+          return { code: codings[i].code, name: codings[i].display || codeable.text || "" };
+        }
+      }
+      return null;
+    }
+
+    function cleanConditionName(name) {
+      return String(name || "").replace(/\s*\((disorder|finding|situation|morphologic abnormality|procedure|event)\)\s*$/i, "").trim();
+    }
+
+    function icdSearch(terms, max) {
+      var url = "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code,name&df=code,name&maxList=" + (max || 8) + "&terms=" + encodeURIComponent(terms);
+      return fetch(url).then(function (r) { if (!r.ok) throw new Error("ICD lookup failed"); return r.json(); })
+        .then(function (json) { return (json[3] || []).map(function (row) { return { code: row[0], name: row[1] }; }); });
+    }
+
+    function lookupIcdByName(name) {
+      var key = cleanConditionName(name).toLowerCase();
+      if (!key) return Promise.resolve(null);
+      if (!icdLookupCache[key]) {
+        icdLookupCache[key] = icdSearch(key, 1).then(function (rows) { return rows[0] || null; }).catch(function () { return null; });
+      }
+      return icdLookupCache[key];
+    }
+
+    // Builds "Name [ICD code]" for a CodeableConcept. Fills the code in later if it needs a lookup.
+    function diagnosisChip(codeable, plain) {
+      var wrap = document.createElement("span");
+      wrap.className = plain ? "" : "chip";
+      var name = cleanConditionName(codeText(codeable)) || "Health problem";
+      var label = document.createElement("span");
+      label.textContent = name + " ";
+      wrap.appendChild(label);
+      var code = document.createElement("span");
+      code.className = "code";
+      var direct = icdFromCodeable(codeable);
+      if (direct) {
+        code.textContent = "ICD-10 " + direct.code;
+        code.title = direct.name || name;
+      } else {
+        code.textContent = "…";
+        code.classList.add("guess");
+        lookupIcdByName(name).then(function (hit) {
+          if (hit) {
+            code.textContent = "ICD-10 " + hit.code + "*";
+            code.title = "Matched by name: " + hit.name + ". Ask your care team to confirm.";
+            var star = document.createElement("span"); star.className = "sr-only"; star.textContent = " (matched by name)";
+            code.appendChild(star);
+          } else {
+            code.textContent = "No ICD-10 code";
+          }
+        });
+      }
+      wrap.appendChild(code);
+      return wrap;
+    }
+
+    function renderDiagnosisList(problems) {
+      var list = document.getElementById("diagnosis-list");
+      list.textContent = "";
+      var seen = {};
+      var active = (problems || []).filter(function (c) {
+        var status = codeText(c.clinicalStatus).toLowerCase();
+        var name = cleanConditionName(codeText(c.code)).toLowerCase();
+        if (!name || seen[name] || status === "resolved" || status === "inactive") return false;
+        seen[name] = true; return true;
+      });
+      if (!active.length) { var li = document.createElement("li"); li.className = "muted"; li.textContent = "No current health problems recorded."; list.appendChild(li); return; }
+      active.forEach(function (c) { var li = document.createElement("li"); li.appendChild(diagnosisChip(c.code)); list.appendChild(li); });
+      if (active.some(function (c) { return !icdFromCodeable(c.code); })) {
+        var note = document.createElement("li"); note.className = "hint"; note.style.flexBasis = "100%";
+        note.textContent = "* Codes with a dashed box were matched by name. Ask your care team to confirm them.";
+        list.appendChild(note);
+      }
+    }
+
+    // The reasons a medicine was prescribed: reasonCode, or reasonReference to a Condition.
+    function medicationReasons(item) {
+      var reasons = (item.reasonCode || []).slice();
+      (item.reasonReference || []).forEach(function (ref) {
+        var id = String(ref.reference || "").split("/").pop();
+        var condition = (summary.problems || []).filter(function (c) { return c.id === id; })[0];
+        if (condition && condition.code) reasons.push(condition.code);
+        else if (ref.display) reasons.push({ text: ref.display });
+      });
+      return reasons;
+    }
+
+    // ================= Medication board =================
+    function medicationStatus(item, isStatement) {
+      var status = String(item.status || "").toLowerCase();
+      if (status === "stopped" || status === "not-taken" || status === "entered-in-error") return "stopped";
+      if (status === "completed" || status === "ended" || status === "cancelled" || status === "on-hold") return "completed";
+      if (status === "active" || status === "intended" || status === "in-progress" || status === "unknown") return "active";
+      return isStatement ? "active" : "completed";
+    }
+
+    function medicationLabel(item) {
+      return medicationName(item) || "Medication";
+    }
+
+    function renderMedicationBoard(data) {
+      var all = [];
+      (data.medications || []).forEach(function (item) { all.push({ resource:item, kind:"request" }); });
+      (data.medicationStatements || []).forEach(function (item) { all.push({ resource:item, kind:"statement" }); });
+      var groups = { active:[], stopped:[], completed:[] };
+      var emptyText = { active:"No medicines you are taking now.", stopped:"No stopped medicines.", completed:"No finished medicines." };
+      all.forEach(function (entry) { groups[medicationStatus(entry.resource, entry.kind === "statement")].push(entry); });
+      ["active","stopped","completed"].forEach(function (group) {
+        var host = document.getElementById(group + "-medications");
+        document.getElementById(group + "-count").textContent = String(groups[group].length);
+        host.textContent = "";
+        if (!groups[group].length) {
+          var empty = document.createElement("p"); empty.className = "empty"; empty.textContent = emptyText[group]; host.appendChild(empty); return;
+        }
+        groups[group].forEach(function (entry, index) {
+          var card = medicationCard(entry, group, data);
+          card.style.animationDelay = Math.min(index, 8) * 25 + "ms";
+          host.appendChild(card);
+        });
+      });
+    }
+
+    function medicationCard(entry, group, data) {
+      var item = entry.resource, card = document.createElement("article");
+      card.className = "med-card";
+      var title = document.createElement("h3"); title.textContent = medicationLabel(item); card.appendChild(title);
+      var dose = (item.dosageInstruction || []).map(function (d) { return d.text || ""; }).filter(Boolean).join("; ");
+      if (!dose && item.dosage && item.dosage[0]) dose = item.dosage[0].text || "";
+      if (dose) { var p = document.createElement("p"); p.textContent = dose; card.appendChild(p); }
+
+      var forRow = document.createElement("div"); forRow.className = "med-for";
+      var forLabel = document.createElement("strong"); forLabel.textContent = "Used for:"; forRow.appendChild(forLabel);
+      var reasons = medicationReasons(item);
+      if (reasons.length) reasons.forEach(function (r) { forRow.appendChild(diagnosisChip(r)); });
+      else { var none = document.createElement("span"); none.className = "muted"; none.textContent = "Not recorded. Ask your care team."; forRow.appendChild(none); }
+      card.appendChild(forRow);
+
+      var meta = document.createElement("p"); meta.className = "med-meta";
+      meta.textContent = (entry.kind === "statement" ? "You added this" : "From your doctor") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
+      card.appendChild(meta);
+
+      var actions = document.createElement("div"); actions.className = "btn-row";
+      var read = document.createElement("button"); read.type = "button"; read.className = "btn secondary small"; read.textContent = "Read about this medicine";
+      read.addEventListener("click", function () { openLabelDialog(item); });
+      actions.appendChild(read);
+
+      if (group === "active" && entry.kind === "request") {
+        var repeats = item.dispenseRequest && item.dispenseRequest.numberOfRepeatsAllowed;
+        var dispenses = (data.medicationDispenses || []).filter(function (d) {
+          return d.status === "completed" && (d.authorizingPrescription || []).some(function (ref) {
+            var reference = typeof ref === "string" ? ref : ref.reference;
+            return reference === "MedicationRequest/" + item.id || reference === "urn:uuid:" + item.id || reference === item.id;
+          });
+        }).length;
+        var dispenseReadAvailable = !!(window.fhirClient && window.fhirClient._searchAvailability && window.fhirClient._searchAvailability.MedicationDispense);
+        var refillsUsed = Math.max(0, dispenses - 1);
+        var remaining = document.createElement("p"); remaining.className = "refill-count";
+        remaining.textContent = typeof repeats !== "number" ? "Refills: not recorded" : !dispenseReadAvailable ? "Refills: not available" : "Refills left: about " + Math.max(0, repeats - refillsUsed);
+        card.appendChild(remaining);
+        var button = document.createElement("button"); button.type = "button"; button.className = "btn small"; button.textContent = "Ask for a refill";
+        button.addEventListener("click", function () { submitRefillRequest(item, button); });
+        actions.appendChild(button);
+      }
+      card.appendChild(actions);
+      return card;
+    }
+
+    function renderNextAppointment(items) {
+      var now = new Date();
+      var upcoming = (items || []).filter(function (a) {
+        return a.status !== "cancelled" && a.status !== "noshow" && a.start && new Date(a.start) >= now;
+      }).sort(function (a,b) { return new Date(a.start) - new Date(b.start); })[0];
+      var detail = document.getElementById("appointment-detail");
+      var place = document.getElementById("appointment-location");
+      if (!upcoming) { detail.textContent = "No visits coming up."; place.textContent = ""; return; }
+      detail.textContent = new Date(upcoming.start).toLocaleString(undefined, { dateStyle:"full", timeStyle:"short" }) + (upcoming.appointmentType ? " · " + codeText(upcoming.appointmentType) : "");
+      place.textContent = [upcoming.description || ""].concat((upcoming.participant || []).map(function (p) { return p.actor && p.actor.display ? p.actor.display : ""; })).filter(Boolean).join(" · ");
+    }
+
+    // ================= DailyMed pop-out =================
+    // DailyMed lists the official labels for a medicine. We fetch only when the
+    // patient opens the pop-out, so the page loads faster. Picking a label shows
+    // its main parts (from openFDA, which uses the same DailyMed set id) right
+    // here, instead of sending the patient to another tab.
+    var packageInsertCache = {};
+    var labelDialog = document.getElementById("label-dialog");
+    var labelBody = document.getElementById("label-body");
+    setupDialog(labelDialog);
+
+    function medicationRxCui(item) {
+      var concept = item.medicationCodeableConcept;
+      var codings = concept && Array.isArray(concept.coding) ? concept.coding : [];
+      for (var i = 0; i < codings.length; i++) {
+        var system = String(codings[i].system || "").toLowerCase();
+        if (system.indexOf("rxnorm") !== -1 && /^\d+$/.test(String(codings[i].code || ""))) return String(codings[i].code);
+      }
+      return "";
+    }
+
+    function medicationSearchName(item) {
+      var name = medicationLabel(item);
+      return name
+        .replace(/\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\b/gi, " ")
+        .replace(/\b(oral|tablet|tablets|tab|capsule|capsules|cap|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\b/gi, " ")
+        .replace(/[(),\[\]]/g, " ").replace(/\s+/g, " ").trim() || name;
+    }
+
+    function getPackageInsertResults(item) {
+      var rxcui = medicationRxCui(item);
+      var query = rxcui ? "rxcui=" + encodeURIComponent(rxcui) : "drug_name=" + encodeURIComponent(medicationSearchName(item));
+      var url = "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?" + query + "&pagesize=10&page=1";
+      if (!packageInsertCache[url]) {
+        packageInsertCache[url] = fetch(url, { headers: { Accept: "application/json" } })
+          .then(function (response) { if (!response.ok) throw new Error("DailyMed returned " + response.status); return response.json(); })
+          .then(function (payload) { return Array.isArray(payload.data) ? payload.data : []; })
+          .catch(function (e) { delete packageInsertCache[url]; throw e; });
+      }
+      return packageInsertCache[url];
+    }
+
+    function dailyMedSearchUrl(item) {
+      return "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
+    }
+
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function openLabelDialog(item) {
+      document.getElementById("label-title").textContent = medicationLabel(item);
+      showLabelList(item);
+      labelDialog.showModal();
+    }
+
+    function showLabelList(item) {
+      labelBody.textContent = "";
+      var status = el("p", "camera-msg");
+      status.innerHTML = '<span class="spinner" aria-hidden="true"></span>Looking for labels…';
+      labelBody.appendChild(status);
+      getPackageInsertResults(item).then(function (labels) {
+        labelBody.textContent = "";
+        if (!labels.length) {
+          labelBody.appendChild(el("p", "camera-msg", "We could not find a label for this medicine."));
+          labelBody.appendChild(externalLink(dailyMedSearchUrl(item), "Search on the DailyMed website"));
+          return;
+        }
+        labelBody.appendChild(el("p", "camera-msg", "Tap the label that matches your bottle."));
+        labelBody.appendChild(el("p", "hint", "Check the strength (like 10 mg), the type (pill or liquid), and the maker."));
+        var list = el("div", "label-list");
+        labels.slice(0, 8).forEach(function (label) {
+          if (!label.setid) return;
+          var b = el("button", "label-pick"); b.type = "button";
+          b.appendChild(el("strong", "", label.title || "Medicine label"));
+          if (label.published_date) b.appendChild(el("span", "hint", "Updated " + label.published_date));
+          b.addEventListener("click", function () { showLabelDetail(item, label); });
+          list.appendChild(b);
+        });
+        labelBody.appendChild(list);
+        if (labels.length > 8) { var more = el("p"); more.appendChild(externalLink(dailyMedSearchUrl(item), "See all labels on DailyMed")); labelBody.appendChild(more); }
+      }).catch(function () {
+        labelBody.textContent = "";
+        labelBody.appendChild(el("p", "camera-msg error", "We could not reach DailyMed right now. Please try again soon."));
+        var retry = el("button", "btn secondary", "Try again"); retry.type = "button";
+        retry.addEventListener("click", function () { showLabelList(item); });
+        labelBody.appendChild(retry);
+      });
+    }
+
+    var LABEL_SECTIONS = [
+      ["What it is for", ["indications_and_usage", "purpose"]],
+      ["Important warning", ["boxed_warning"]],
+      ["How to take it", ["dosage_and_administration", "directions"]],
+      ["Do not use if", ["contraindications", "do_not_use"]],
+      ["Warnings", ["warnings_and_cautions", "warnings"]],
+      ["Ask a doctor first", ["ask_doctor", "ask_doctor_or_pharmacist"]],
+      ["Stop and call a doctor if", ["stop_use"]],
+      ["Side effects", ["adverse_reactions"]]
+    ];
+
+    function showLabelDetail(item, label) {
+      labelBody.textContent = "";
+      var back = el("button", "btn secondary small", "← Back to the list"); back.type = "button";
+      back.addEventListener("click", function () { showLabelList(item); });
+      labelBody.appendChild(back);
+      labelBody.appendChild(el("h3", "", label.title || "Medicine label")).style.marginTop = "12px";
+      var status = el("p", "camera-msg"); status.innerHTML = '<span class="spinner" aria-hidden="true"></span>Opening the label…';
+      labelBody.appendChild(status);
+      var links = el("p", "btn-row");
+      links.appendChild(externalLink("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + encodeURIComponent(label.setid), "Full label on DailyMed"));
+      links.appendChild(externalLink("https://dailymed.nlm.nih.gov/dailymed/downloadpdf.cfm?setId=" + encodeURIComponent(label.setid), "Printable label (PDF)"));
+
+      fetch("https://api.fda.gov/drug/label.json?search=set_id:%22" + encodeURIComponent(label.setid) + "%22&limit=1")
+        .then(function (r) { if (!r.ok) throw new Error("not found"); return r.json(); })
+        .then(function (json) {
+          var doc = (json.results || [])[0];
+          if (!doc) throw new Error("not found");
+          status.remove();
+          labelBody.appendChild(el("p", "hint", "This is the official drug label. Ask your pharmacist if something is not clear."));
+          LABEL_SECTIONS.forEach(function (sec) {
+            var text = sec[1].map(function (k) { return (doc[k] || []).join("\n"); }).filter(Boolean).join("\n");
+            if (!text) return;
+            text = text.replace(/^\s*(\d+(\.\d+)?\s+)?[A-Z][A-Z &/-]{3,}\s+/, "");
+            var box = el("section", "label-sec");
+            box.appendChild(el("h3", "", sec[0]));
+            var p = el("p", "", text.length > 600 ? text.slice(0, 600).replace(/\s+\S*$/, "") + "…" : text);
+            box.appendChild(p);
+            if (text.length > 600) {
+              var more = el("button", "btn secondary small", "Read more"); more.type = "button";
+              more.addEventListener("click", function () { p.textContent = text; more.remove(); });
+              box.appendChild(more);
+            }
+            labelBody.appendChild(box);
+          });
+          labelBody.appendChild(links);
+        })
+        .catch(function () {
+          status.textContent = "We could not show this label here. Use a button below to open it.";
+          labelBody.appendChild(links);
+        });
+    }
+
+    function externalLink(href, text) {
+      var a = el("a", "btn secondary small", text);
+      a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+      return a;
+    }
+
+    // Shared behavior for pop-outs: close button, click outside, and Escape.
+    function setupDialog(dialog, onClose) {
+      dialog.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", function () { dialog.close(); }); });
+      dialog.addEventListener("click", function (event) { if (event.target === dialog) dialog.close(); });
+      if (onClose) dialog.addEventListener("close", onClose);
+    }
+
+    // ================= Live suggestions while typing =================
+    // Medicines come from NLM RxTerms. Each match shows the plain name and the
+    // kind of medicine in simple words (like "Pill you swallow").
+    var FORM_WORDS = {
+      "oral pill": "Pill you swallow", "oral tablet": "Pill you swallow", "oral capsule": "Capsule you swallow",
+      "oral liquid": "Liquid you drink", "oral solution": "Liquid you drink", "oral suspension": "Liquid you shake and drink",
+      "chewable": "Pill you chew", "sublingual": "Melts under your tongue", "oral disintegrating": "Melts in your mouth",
+      "injectable": "Shot (injection)", "injection": "Shot (injection)", "pen injector": "Shot pen",
+      "topical": "Cream or gel for your skin", "cream": "Cream for your skin", "ointment": "Ointment for your skin",
+      "transdermal": "Patch on your skin", "patch": "Patch on your skin",
+      "inhalant": "Inhaler (breathe it in)", "inhaler": "Inhaler (breathe it in)", "nebulizer": "Breathing machine medicine",
+      "ophthalmic": "Eye drops", "otic": "Ear drops", "nasal": "Nose spray", "rectal": "Goes in the bottom", "vaginal": "Vaginal medicine",
+      "mouthwash": "Mouth rinse", "shampoo": "Shampoo", "powder": "Powder"
+    };
+
+    function plainForm(form) {
+      var f = String(form || "").toLowerCase();
+      var keys = Object.keys(FORM_WORDS);
+      for (var i = 0; i < keys.length; i++) if (f.indexOf(keys[i]) !== -1) return FORM_WORDS[keys[i]];
+      return form || "";
+    }
+
+    // Turns "LISINOPRIL" into "Lisinopril" so names are easier to read. Mixed case is left alone.
+    function titleCase(s) {
+      s = String(s);
+      if (s === s.toUpperCase()) s = s.toLowerCase();
+      return s.replace(/(^|[\s\/-])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    }
+
+    function medSearch(terms, signal) {
+      var url = "https://clinicaltables.nlm.nih.gov/api/rxterms/v3/search?ef=STRENGTHS_AND_FORMS,RXCUIS&maxList=10&terms=" + encodeURIComponent(terms);
+      return fetch(url, { signal: signal }).then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
+        .then(function (json) {
+          var names = json[1] || [], extra = json[2] || {};
+          return names.map(function (display, i) {
+            var m = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(display);
+            return {
+              display: display,
+              name: titleCase(m ? m[1] : display),
+              form: m ? m[2] : "",
+              strengths: ((extra.STRENGTHS_AND_FORMS || [])[i] || []).map(function (s) { return String(s).trim(); }),
+              rxcuis: (extra.RXCUIS || [])[i] || []
+            };
+          });
+        });
+    }
+
+    var selectedMed = null;     // { name, rxcui, ndc, display }
+    var selectedDiagnoses = []; // [{ code, name }] or [{ text }]
+
+    document.querySelectorAll("[data-suggest]").forEach(setupSuggest);
+
+    function setupSuggest(field) {
+      var kind = field.dataset.suggest;
+      var input = field.querySelector("input");
+      var list = field.querySelector(".suggest");
+      var timer = null, controller = null, items = [], active = -1;
+
+      function close() { list.classList.add("hidden"); input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; }
+      function open() { list.classList.remove("hidden"); input.setAttribute("aria-expanded", "true"); }
+      function note(text) { list.textContent = ""; list.appendChild(el("li", "s-note", text)).setAttribute("aria-disabled", "true"); items = []; open(); }
+
+      function render(results) {
+        items = results; list.textContent = ""; active = -1;
+        if (!results.length) {
+          note(kind === "icd" ? "No match. Tap outside to keep what you typed." : "No match. Check the spelling, or keep what you typed.");
+          return;
+        }
+        results.forEach(function (r, i) {
+          var li = el("li"); li.id = input.id + "-opt-" + i; li.setAttribute("role", "option");
+          if (kind === "icd") {
+            li.appendChild(el("span", "s-name", r.name));
+            li.appendChild(el("span", "s-sub", "ICD-10 code " + r.code));
+          } else {
+            li.appendChild(el("span", "s-name", r.name));
+            li.appendChild(el("span", "s-sub", plainForm(r.form)));
+          }
+          li.addEventListener("mousedown", function (e) { e.preventDefault(); choose(i); });
+          list.appendChild(li);
+        });
+        open();
+      }
+
+      function highlight(i) {
+        var options = list.querySelectorAll('[role="option"]');
+        if (!options.length) return;
+        active = (i + options.length) % options.length;
+        options.forEach(function (o, n) { o.setAttribute("aria-selected", String(n === active)); });
+        input.setAttribute("aria-activedescendant", options[active].id);
+        options[active].scrollIntoView({ block: "nearest" });
+      }
+
+      function choose(i) {
+        var r = items[i]; if (!r) return;
+        close();
+        if (kind === "icd") {
+          addDiagnosis({ code: r.code, name: r.name });
+          input.value = "";
+        } else if (kind === "med") {
+          input.value = r.name;
+          selectedMed = { name: r.name, display: r.name, form: r.form };
+          showStrengths(field, r);
+        } else {
+          input.value = r.name;
+        }
+      }
+
+      input.addEventListener("input", function () {
+        if (kind === "med") { selectedMed = null; hideStrengths(field); }
+        clearTimeout(timer);
+        var q = input.value.trim();
+        if (q.length < 2) { close(); return; }
+        timer = setTimeout(function () {
+          if (controller) controller.abort();
+          controller = new AbortController();
+          note("Looking…");
+          var request = kind === "icd" ? icdSearch(q, 8) : medSearch(q, controller.signal);
+          request.then(render).catch(function (e) { if (e.name !== "AbortError") note("Could not look that up right now. You can still type it."); });
+        }, 180);
+      });
+      input.addEventListener("keydown", function (e) {
+        if (list.classList.contains("hidden")) return;
+        if (e.key === "ArrowDown") { e.preventDefault(); highlight(active + 1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); highlight(active - 1); }
+        else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choose(active); }
+        else if (e.key === "Escape") { close(); }
+      });
+      input.addEventListener("blur", function () {
+        setTimeout(close, 120);
+        // Typed text with no pick still counts as a diagnosis (free text, no code).
+        if (kind === "icd") {
+          setTimeout(function () { var typed = input.value.trim(); if (typed && document.activeElement !== input) { addDiagnosis({ text: typed }); input.value = ""; } }, 150);
+        }
+      });
+    }
+
+    function showStrengths(field, r) {
+      var box = document.getElementById(field.dataset.strengths);
+      if (!box) return;
+      var holder = box.querySelector(".strengths");
+      holder.textContent = "";
+      if (!r.strengths.length) { box.classList.add("hidden"); return; }
+      r.strengths.forEach(function (s, i) {
+        var b = el("button", "", s); b.type = "button"; b.setAttribute("aria-pressed", "false");
+        b.addEventListener("click", function () {
+          holder.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+          b.setAttribute("aria-pressed", "true");
+          selectedMed = { name: r.name, display: r.name + " " + s, rxcui: r.rxcuis[i] || "", form: r.form };
+          field.querySelector("input").value = selectedMed.display;
+        });
+        holder.appendChild(b);
+      });
+      box.classList.remove("hidden");
+    }
+
+    function hideStrengths(field) {
+      var box = document.getElementById(field.dataset.strengths);
+      if (box) box.classList.add("hidden");
+    }
+
+    function addDiagnosis(dx) {
+      var key = (dx.code || dx.text || "").toLowerCase();
+      if (!key || selectedDiagnoses.some(function (d) { return (d.code || d.text || "").toLowerCase() === key; })) return;
+      selectedDiagnoses.push(dx);
+      renderPickedDiagnoses();
+    }
+
+    function renderPickedDiagnoses() {
+      var host = document.getElementById("med-dx-picked");
+      host.textContent = "";
+      selectedDiagnoses.forEach(function (dx, i) {
+        var li = el("li", "chip");
+        li.appendChild(el("span", "", dx.name || dx.text));
+        li.appendChild(el("span", "code" + (dx.code ? "" : " guess"), dx.code ? "ICD-10 " + dx.code : "No code"));
+        var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + (dx.name || dx.text));
+        x.addEventListener("click", function () { selectedDiagnoses.splice(i, 1); renderPickedDiagnoses(); });
+        li.appendChild(x);
+        host.appendChild(li);
+      });
+    }
+
+    // ================= Camera: barcode scan and photos =================
+    // Uses the browser's BarcodeDetector when it can read our formats, and
+    // otherwise loads the open-source barcode-detector library (ZXing) on demand.
+    var cameraDialog = document.getElementById("camera-dialog");
+    var video = document.getElementById("camera-video");
+    var cameraHelp = document.getElementById("camera-help");
+    var cameraStream = null, scanTimer = null, cameraMode = null, cameraDone = null;
+    var SCAN_FORMATS = ["upc_a", "upc_e", "ean_13", "ean_8", "code_128", "code_39", "data_matrix", "qr_code"];
+    var detectorPromise = null;
+    setupDialog(cameraDialog, stopCamera);
+
+    function getDetector() {
+      if (!detectorPromise) {
+        var nativeReady = ("BarcodeDetector" in window)
+          ? window.BarcodeDetector.getSupportedFormats().then(function (formats) {
+              return ["upc_a", "ean_13", "data_matrix", "qr_code"].every(function (f) { return formats.indexOf(f) !== -1; }) ? window.BarcodeDetector : null;
+            }).catch(function () { return null; })
+          : Promise.resolve(null);
+        detectorPromise = nativeReady.then(function (Native) {
+          if (Native) return new Native({ formats: SCAN_FORMATS });
+          return loadScript("https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/iife/ponyfill.js").then(function () {
+            return new window.BarcodeDetectionAPI.BarcodeDetector({ formats: SCAN_FORMATS });
+          });
+        }).catch(function (e) { detectorPromise = null; throw e; });
+      }
+      return detectorPromise;
+    }
+
+    function loadScript(src) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement("script"); s.src = src; s.async = true;
+        s.onload = resolve; s.onerror = function () { reject(new Error("Could not load " + src)); };
+        document.head.appendChild(s);
+      });
+    }
+
+    function cameraError(error) {
+      var name = error && error.name;
+      if (!window.isSecureContext) return "The camera only works on a secure (https) page.";
+      if (name === "NotAllowedError" || name === "SecurityError") return "Your camera is blocked. To use it, allow the camera in your browser settings, then try again. Or use a saved picture.";
+      if (name === "NotFoundError" || name === "OverconstrainedError") return "We could not find a camera on this device. You can use a saved picture instead.";
+      if (name === "NotReadableError") return "Another app is using the camera. Close it and try again.";
+      return "The camera did not start. You can use a saved picture instead.";
+    }
+
+    // mode "scan": read a barcode or QR code. mode "photo": take a picture.
+    // done(result) gets { text } for a scan, or { blob } for a photo.
+    function openCamera(mode, done) {
+      cameraMode = mode; cameraDone = done;
+      document.getElementById("camera-title").textContent = mode === "scan" ? "Scan your medicine" : "Take a photo";
+      document.getElementById("camera-snap").classList.toggle("hidden", mode === "scan");
+      document.getElementById("camera-aim").classList.toggle("hidden", mode !== "scan");
+      document.getElementById("camera-file-label").textContent = mode === "scan" ? "Use a saved picture of the barcode" : "Use a saved picture instead";
+      document.getElementById("camera-box").classList.remove("hidden");
+      setCameraHelp("Starting the camera…", false);
+      cameraDialog.showModal();
+      if (mode === "scan") getDetector().catch(function () {});
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        cameraFailed({ name: "NotFoundError" }); return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+        .then(function (stream) {
+          if (!cameraDialog.open) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+          cameraStream = stream;
+          video.srcObject = stream;
+          return video.play().then(function () {
+            if (mode === "scan") { setCameraHelp("Hold the barcode or QR code inside the yellow box.", false); startScanLoop(); }
+            else setCameraHelp("Point at the medicine label. Then tap “Take photo”.", false);
+          });
+        })
+        .catch(cameraFailed);
+    }
+
+    function cameraFailed(error) {
+      document.getElementById("camera-box").classList.add("hidden");
+      document.getElementById("camera-snap").classList.add("hidden");
+      setCameraHelp(cameraError(error), true);
+    }
+
+    function setCameraHelp(text, isError) {
+      cameraHelp.textContent = text;
+      cameraHelp.classList.toggle("error", !!isError);
+    }
+
+    function startScanLoop() {
+      getDetector().then(function (detector) {
+        var busy = false;
+        scanTimer = setInterval(function () {
+          if (busy || !cameraStream || video.readyState < 2) return;
+          busy = true;
+          detector.detect(video).then(function (codes) {
+            busy = false;
+            if (codes && codes.length) finishCamera({ text: codes[0].rawValue, format: codes[0].format });
+          }).catch(function () { busy = false; });
+        }, 200);
+      }).catch(function () {
+        setCameraHelp("The barcode reader did not load. Check your internet, or type the name.", true);
+      });
+    }
+
+    function stopCamera() {
+      clearInterval(scanTimer); scanTimer = null;
+      if (cameraStream) cameraStream.getTracks().forEach(function (t) { t.stop(); });
+      cameraStream = null; video.srcObject = null;
+    }
+
+    function finishCamera(result) {
+      var done = cameraDone; cameraDone = null;
+      cameraDialog.close();
+      if (done) done(result);
+    }
+
+    document.getElementById("camera-snap").addEventListener("click", function () {
+      if (!video.videoWidth) return;
+      var scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(function (blob) { finishCamera({ blob: new File([blob], "camera-photo.jpg", { type: "image/jpeg" }) }); }, "image/jpeg", 0.85);
+    });
+
+    document.getElementById("camera-file").addEventListener("change", function (event) {
+      var file = event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (cameraMode === "photo") { finishCamera({ blob: file }); return; }
+      setCameraHelp("Reading the picture…", false);
+      Promise.all([getDetector(), createImageBitmap(file)]).then(function (r) { return r[0].detect(r[1]); })
+        .then(function (codes) {
+          if (codes && codes.length) finishCamera({ text: codes[0].rawValue, format: codes[0].format });
+          else setCameraHelp("We could not find a barcode in that picture. Try a closer, clearer picture.", true);
+        })
+        .catch(function () { setCameraHelp("We could not read that picture. Try another one.", true); });
+    });
+
+    // Turns a scanned code into possible NDC numbers (the U.S. drug code).
+    // UPC-A "3" + NDC10 + check; EAN-13 "03" + NDC10 + check; GS1 DataMatrix (01) GTIN "003" + NDC10 + check.
+    function ndcCandidates(raw) {
+      var text = String(raw || "").trim();
+      var hyphen = /\b(\d{4,5}-\d{3,4}-\d{1,2})\b/.exec(text);
+      if (hyphen) return [hyphen[1]];
+      var ten = null;
+      var gs1 = /(?:^|\x1d|\(|\])01\)?(\d{14})/.exec(text);
+      if (gs1 && gs1[1].slice(0, 3) === "003") ten = gs1[1].slice(3, 13);
+      var digits = text.replace(/\D/g, "");
+      if (!ten && digits.length === 12 && digits[0] === "3") ten = digits.slice(1, 11);
+      if (!ten && digits.length === 13 && digits.slice(0, 2) === "03") ten = digits.slice(2, 12);
+      if (!ten && digits.length === 10) ten = digits;
+      if (!ten && digits.length === 11) return [digits.slice(0, 5) + "-" + digits.slice(5, 9) + "-" + digits.slice(9)];
+      if (!ten) return [];
+      return [
+        ten.slice(0, 4) + "-" + ten.slice(4, 8) + "-" + ten.slice(8),
+        ten.slice(0, 5) + "-" + ten.slice(5, 8) + "-" + ten.slice(8),
+        ten.slice(0, 5) + "-" + ten.slice(5, 9) + "-" + ten.slice(9)
+      ];
+    }
+
+    // Looks up each possible NDC in the openFDA drug directory until one matches.
+    function lookupNdc(candidates) {
+      var i = 0;
+      function next() {
+        if (i >= candidates.length) return Promise.resolve(null);
+        var ndc = candidates[i++];
+        return fetch("https://api.fda.gov/drug/ndc.json?search=packaging.package_ndc:%22" + encodeURIComponent(ndc) + "%22&limit=1")
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (json) {
+            var hit = json && json.results && json.results[0];
+            return hit ? { ndc: ndc, product: hit } : next();
+          })
+          .catch(next);
+      }
+      return next();
+    }
+
+    document.getElementById("scan-med").addEventListener("click", function () {
+      openCamera("scan", handleScan);
+    });
+
+    function handleScan(result) {
+      var status = "scan-status";
+      var candidates = ndcCandidates(result.text);
+      if (!candidates.length) {
+        if (/^https?:\/\//i.test(result.text)) showFormStatus(status, "That code is a web link, not a medicine code. Please type the medicine name.", true);
+        else showFormStatus(status, "We read the code “" + result.text.slice(0, 60) + "” but it is not a medicine code. Please type the name.", true);
+        return;
+      }
+      showFormStatus(status, "Found a code. Looking up the medicine…", false);
+      lookupNdc(candidates).then(function (hit) {
+        if (!hit) { showFormStatus(status, "We read the code but could not find the medicine. Please type the name.", true); return; }
+        var p = hit.product;
+        var strength = (p.active_ingredients || []).map(function (a) { return String(a.strength || "").replace(/\/1$/, ""); }).filter(Boolean).join(", ");
+        var name = titleCase(String(p.brand_name || p.generic_name || "Medicine").toLowerCase());
+        var generic = p.generic_name && p.brand_name && p.generic_name.toLowerCase() !== p.brand_name.toLowerCase() ? " (" + titleCase(p.generic_name.toLowerCase()) + ")" : "";
+        var display = name + generic + (strength ? " " + strength : "") + (p.dosage_form ? " " + titleCase(p.dosage_form.toLowerCase()) : "");
+        var rxcui = p.openfda && p.openfda.rxcui && p.openfda.rxcui[0];
+        selectedMed = { name: name, display: display, ndc: hit.ndc, rxcui: rxcui || "" };
+        document.getElementById("med-name").value = display;
+        hideStrengths(document.querySelector('[data-suggest="med"]'));
+        if (/OTC/i.test(p.product_type || "")) document.getElementById("med-source").value = "over-the-counter";
+        else if (/PRESCRIPTION/i.test(p.product_type || "")) document.getElementById("med-source").value = "out-of-network";
+        showFormStatus(status, "Found it: " + display + ". Please check that it matches your bottle.", false);
+        document.getElementById("med-dose").focus();
+      });
+    }
+
+    // Photos chosen or taken for each form.
+    var photos = { med: null, message: null };
+
+    function setPhoto(which, file) {
+      photos[which] = file;
+      var box = document.getElementById(which + "-photo-preview");
+      var img = box.querySelector("img");
+      if (img.src) URL.revokeObjectURL(img.src);
+      if (file) { img.src = URL.createObjectURL(file); box.classList.remove("hidden"); }
+      else { img.removeAttribute("src"); box.classList.add("hidden"); }
+    }
+
+    document.querySelectorAll("[data-remove-photo]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        setPhoto(b.dataset.removePhoto, null);
+        if (b.dataset.removePhoto === "message") document.getElementById("message-photo").value = "";
+      });
+    });
+    document.getElementById("photo-med").addEventListener("click", function () {
+      openCamera("photo", function (r) { if (r.blob) { setPhoto("med", r.blob); showFormStatus("scan-status", "Photo added. It will be saved with this medicine.", false); } });
+    });
+    document.getElementById("message-camera").addEventListener("click", function () {
+      openCamera("photo", function (r) { if (r.blob) setPhoto("message", r.blob); });
+    });
+    document.getElementById("message-photo").addEventListener("change", function (e) { setPhoto("message", e.target.files[0] || null); });
+
+    function checkPhoto(file, statusId) {
+      if (file && (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024)) {
+        showFormStatus(statusId, "Please use a JPEG, PNG, or WebP picture that is 5 MB or smaller.", true);
+        return false;
+      }
+      return true;
+    }
+
+    function savePhoto(client, file, description, related) {
+      return encodeFile(file).then(function (data) {
+        var doc = {
+          resourceType:"DocumentReference", status:"current", docStatus:"final",
+          type:{text:description}, description:description,
+          subject:{reference:"Patient/" + client.patient.id}, date:new Date().toISOString(),
+          content:[{attachment:{contentType:file.type, title:file.name || "photo.jpg", data:data, creation:new Date().toISOString()}}]
+        };
+        if (related) doc.context = { related: [{ reference: related }] };
+        return client.create(doc);
+      });
+    }
+
+    // ================= Forms =================
+    function encodeFile(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result).split(",")[1]); };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function submitRefillRequest(medication, button) {
+      var client = window.fhirClient;
+      if (!client) { showFormStatus("message-status", "Please sign in again.", true); return; }
+      button.disabled = true; button.textContent = "Sending…";
+      client.create({
+        resourceType:"Communication", status:"completed", category:[{text:"Medication refill request"}],
+        subject:{reference:"Patient/" + client.patient.id}, sender:{reference:"Patient/" + client.patient.id},
+        sent:new Date().toISOString(),
+        payload:[{contentString:"Patient requests a refill for " + medicationLabel(medication) + ". Please review and contact the patient."}]
+      }).then(function () {
+        button.textContent = "Refill asked ✓";
+      }).catch(function () {
+        button.disabled = false; button.textContent = "Ask for a refill";
+        showFormStatus("message-status", "We could not send the refill request. Please try again.", true);
+      });
+    }
+
+    function showFormStatus(id, message, isError) {
+      var node = document.getElementById(id); node.textContent = message;
+      node.className = "form-status " + (isError ? "error" : "success");
+    }
+
+    document.getElementById("medication-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var client = window.fhirClient;
+      var form = event.target;
+      var name = document.getElementById("med-name").value.trim();
+      if (!client || !name) return;
+      if (!checkPhoto(photos.med, "medication-status")) return;
+      // Text typed in the diagnosis box but not picked still counts.
+      var dxTyped = document.getElementById("med-dx").value.trim();
+      if (dxTyped) { addDiagnosis({ text: dxTyped }); document.getElementById("med-dx").value = ""; }
+      var source = document.getElementById("med-source").value;
+      var notes = document.getElementById("med-notes").value.trim();
+      var dose = document.getElementById("med-dose").value.trim();
+      var start = document.getElementById("med-start").value;
+      var concept = { text: name };
+      var codings = [];
+      if (selectedMed && selectedMed.rxcui) codings.push({ system: RXNORM_SYSTEM, code: String(selectedMed.rxcui), display: selectedMed.display });
+      if (selectedMed && selectedMed.ndc) codings.push({ system: NDC_SYSTEM, code: selectedMed.ndc });
+      if (codings.length) concept.coding = codings;
+      var resource = {
+        resourceType:"MedicationStatement", status:"active",
+        medicationCodeableConcept:concept,
+        subject:{reference:"Patient/" + client.patient.id},
+        informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
+        category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
+        note:[{text:"Patient-reported " + (source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
+      };
+      if (selectedDiagnoses.length) {
+        resource.reasonCode = selectedDiagnoses.map(function (dx) {
+          return dx.code ? { coding:[{ system:ICD10_SYSTEM, code:dx.code, display:dx.name }], text:dx.name } : { text:dx.text };
+        });
+      }
+      if (dose) resource.dosage = [{text:dose}];
+      if (start) resource.effectiveDateTime = start;
+      var submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      showFormStatus("medication-status", "Saving…", false);
+      client.create(resource).then(function (saved) {
+        saved = saved && saved.resourceType ? saved : resource;
+        var photo = photos.med;
+        var photoStep = photo ? savePhoto(client, photo, "Photo of patient-reported medication label", saved.id ? "MedicationStatement/" + saved.id : null).catch(function () { return "photo-failed"; }) : Promise.resolve();
+        return photoStep.then(function (photoResult) {
+          summary.medicationStatements.push(saved);
+          renderMedicationBoard(summary);
+          showFormStatus("medication-status", photoResult === "photo-failed" ? "Medicine added. The photo did not save." : "Medicine added. You can see it under “Taking now”.", photoResult === "photo-failed");
+          form.reset(); selectedMed = null; selectedDiagnoses = []; renderPickedDiagnoses();
+          hideStrengths(document.querySelector('[data-suggest="med"]')); setPhoto("med", null);
+          document.getElementById("scan-status").textContent = "";
+        });
+      }).catch(function () {
+        showFormStatus("medication-status", "We could not save this medicine. Please try again.", true);
+      }).then(function () { submit.disabled = false; });
+    });
+
+    var topicSelect = document.getElementById("message-topic");
+    topicSelect.addEventListener("change", function () {
+      var isOther = topicSelect.value === "other";
+      document.getElementById("message-other-field").classList.toggle("hidden", !isOther);
+      document.getElementById("message-other").required = isOther;
+      if (isOther) document.getElementById("message-other").focus();
+    });
+
+    var TOPIC_TEXT = {
+      "medication-question": "Medication question.",
+      "refill-request": "Refill request.",
+      "symptom-report": "Symptom/side-effect report.",
+      "cost": "Medication cost concern.",
+      "appointment": "Appointment help."
+    };
+
+    document.getElementById("message-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var client = window.fhirClient;
+      var form = event.target;
+      if (!client) return;
+      var body = document.getElementById("message-body").value.trim();
+      var photo = photos.message;
+      var topic = topicSelect.value;
+      var other = document.getElementById("message-other").value.trim();
+      if (!body || (topic === "other" && !other)) return;
+      if (!checkPhoto(photo, "message-status")) return;
+      var patientRef = {reference:"Patient/" + client.patient.id};
+      var submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      try {
+        showFormStatus("message-status", "Sending…", false);
+        var payload = [];
+        var medication = document.getElementById("message-medication").value.trim();
+        var reason = topic === "other" ? "Other reason: " + other + "." : TOPIC_TEXT[topic];
+        var textBody = reason + " " + (medication ? "Medication: " + medication + ". " : "") + body;
+        if (photo) {
+          var doc = await savePhoto(client, photo, "Patient-submitted medication-related photo");
+          payload.push({contentReference:{reference:"DocumentReference/" + doc.id, display:"Attached photo"}});
+        }
+        payload.unshift({contentString:textBody});
+        await client.create({
+          resourceType:"Communication", status:"completed",
+          category:[{text: topic === "other" ? "Patient message: " + other : "Medication-related patient message"}],
+          subject:patientRef, sender:patientRef, sent:new Date().toISOString(), payload:payload
+        });
+        showFormStatus("message-status", "Message sent. Your care team will get back to you.", false);
+        form.reset(); setPhoto("message", null);
+        topicSelect.dispatchEvent(new Event("change"));
+      } catch (e) {
+        showFormStatus("message-status", "We could not send your message. Please try again.", true);
+      }
+      submit.disabled = false;
+    });
+
+    // ================= SMART Health Link =================
+    // Encrypt the IPS, host it on the public SHL demo API, then put that short
+    // manifest URL in the link. Spec:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      status.textContent = "Locking your summary…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -301,29 +1472,18 @@
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(keyBytes);
 
-      status.textContent = "Hosting the encrypted file…";
-      var created = await fetch("https://api.vaxx.link/api/shl", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: "{}"
-      });
-      if (!created.ok) throw new Error("Could not create a health link (" + created.status + ").");
+      status.textContent = "Saving the locked file…";
+      var created = await fetch("https://api.vaxx.link/api/shl", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      if (!created.ok) throw new Error("Could not make a health link (" + created.status + ").");
       var shl = await created.json();
       var uploaded = await fetch("https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file", {
         method: "POST",
-        headers: {
-          "content-type": "application/fhir+json",
-          authorization: "Bearer " + shl.managementToken
-        },
+        headers: { "content-type": "application/fhir+json", authorization: "Bearer " + shl.managementToken },
         body: token
       });
-      if (!uploaded.ok) throw new Error("Could not host the encrypted summary (" + uploaded.status + ").");
+      if (!uploaded.ok) throw new Error("Could not save the locked summary (" + uploaded.status + ").");
 
-      var payload = {
-        url: "https://api.vaxx.link/api/shl/" + shl.id,
-        key: key,
-        label: "International Patient Summary"
-      };
+      var payload = { url: "https://api.vaxx.link/api/shl/" + shl.id, key: key, label: "International Patient Summary" };
       var shlink = "shlink:/" + base64url(JSON.stringify(payload));
       var viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
 
@@ -334,15 +1494,14 @@
       status.textContent = "Scan this code, or copy the link.";
     }
 
+    // The QR library loads only when it is needed, so the page opens faster.
     function drawQr(text) {
-      var holder = document.getElementById("qr");
-      holder.style.display = "block";
-      holder.textContent = "";
-      new QRCode(holder, {
-        text: text,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.L
+      var ready = window.QRCode ? Promise.resolve() : loadScript("https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js");
+      return ready.then(function () {
+        var holder = document.getElementById("qr");
+        holder.style.display = "block";
+        holder.textContent = "";
+        new QRCode(holder, { text: text, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.L });
       });
     }
 
@@ -355,10 +1514,8 @@
       var immunizations = data.immunizations.map(entry);
       var results = data.results.map(entry);
       entries = entries.concat(problems, allergies, medications, immunizations, results);
-
       var composition = {
-        resourceType: "Composition",
-        status: "final",
+        resourceType: "Composition", status: "final",
         type: loinc("60591-5", "Patient summary Document"),
         subject: { reference: "urn:uuid:" + patient.id },
         date: new Date().toISOString(),
@@ -373,13 +1530,7 @@
         ]
       };
       entries.unshift(entry(composition));
-
-      return {
-        resourceType: "Bundle",
-        type: "document",
-        timestamp: new Date().toISOString(),
-        entry: entries
-      };
+      return { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), entry: entries };
     }
 
     function entry(resource) {
@@ -388,19 +1539,17 @@
     }
 
     function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
-      if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
-      }
-      return section;
+      var s = { title: title, code: loinc(code, title) };
+      if (entries.length) s.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
+      else s.emptyReason = { text: "No information available" };
+      return s;
     }
 
     function loinc(code, display) {
       return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
     }
 
+    // ================= Small helpers =================
     function codeText(codeable) {
       if (!codeable) return "";
       if (codeable.text) return codeable.text;
@@ -417,9 +1566,7 @@
     function resultLine(resource) {
       var name = codeText(resource.code) || "Result";
       var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
-      }
+      if (quantity && quantity.value != null) return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
       if (resource.valueString) return name + ": " + resource.valueString;
       return name;
     }
@@ -434,15 +1581,13 @@
     }
 
     function formatAge(birthDate) {
-      if (!birthDate) return "age not recorded";
+      if (!birthDate) return "Age not recorded";
       var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
+      var year = Number(parts[0]), month = Number(parts[1] || 1) - 1, day = Number(parts[2] || 1);
       var today = new Date();
       var age = today.getFullYear() - year;
       if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years";
+      return age + " years old";
     }
 
     function base64url(value) {
@@ -452,283 +1597,12 @@
       return btoa(binary).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     }
 
-
-    // DailyMed provides current Structured Product Labeling (SPL) records and
-    // downloadable PDFs. Prefer an exact product-level RxNorm code when present;
-    // otherwise search by the medication name and let the patient choose the
-    // matching strength, dosage form, and manufacturer from the returned labels.
-    var packageInsertCache = {};
-
-    function medicationRxCui(item) {
-      var concept = item.medicationCodeableConcept;
-      var codings = concept && Array.isArray(concept.coding) ? concept.coding : [];
-      for (var i = 0; i < codings.length; i++) {
-        var coding = codings[i];
-        var system = String(coding.system || "").toLowerCase();
-        if ((system.indexOf("rxnorm") !== -1 || system.indexOf("nlm.nih.gov/research/umls/rxnorm") !== -1) && /^\d+$/.test(String(coding.code || ""))) {
-          return String(coding.code);
-        }
-      }
-      return "";
-    }
-
-    function medicationSearchName(item) {
-      var name = medicationLabel(item);
-      return name
-        .replace(/\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\b/gi, " ")
-        .replace(/\b(oral|tablet|tablets|capsule|capsules|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\b/gi, " ")
-        .replace(/[(),\[\]]/g, " ").replace(/\s+/g, " ").trim() || name;
-    }
-
-    function packageInsertSearchUrl(item) {
-      var rxcui = medicationRxCui(item);
-      var term = medicationSearchName(item);
-      var query = rxcui ? "rxcui=" + encodeURIComponent(rxcui) : "drug_name=" + encodeURIComponent(term);
-      return "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?" + query + "&pagesize=10&page=1";
-    }
-
-    function getPackageInsertResults(item) {
-      var url = packageInsertSearchUrl(item);
-      if (!packageInsertCache[url]) {
-        packageInsertCache[url] = fetch(url, { headers: { Accept: "application/json" } })
-          .then(function (response) {
-            if (!response.ok) throw new Error("DailyMed returned " + response.status);
-            return response.json();
-          })
-          .then(function (payload) { return Array.isArray(payload.data) ? payload.data : []; });
-      }
-      return packageInsertCache[url];
-    }
-
-    function appendPackageInsertLinks(item, card) {
-      var row = document.createElement("div");
-      row.className = "label-row";
-      row.setAttribute("aria-live", "polite");
-      var heading = document.createElement("strong");
-      heading.textContent = "Package insert / DailyMed label";
-      row.appendChild(heading);
-      var status = document.createElement("p");
-      status.className = "label-note";
-      status.textContent = "Searching DailyMed…";
-      row.appendChild(status);
-      card.appendChild(row);
-
-      getPackageInsertResults(item).then(function (labels) {
-        status.textContent = "Select the label matching this medicine’s strength, form, and manufacturer.";
-        if (!labels.length) {
-          status.textContent = "No matching label was returned. Search DailyMed to check manually.";
-          var searchLink = document.createElement("a");
-          searchLink.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
-          searchLink.target = "_blank";
-          searchLink.rel = "noopener noreferrer";
-          searchLink.textContent = "Search DailyMed";
-          row.appendChild(searchLink);
-          return;
-        }
-        var options = document.createElement("div");
-        options.className = "label-options";
-        labels.slice(0, 6).forEach(function (label) {
-          if (!label.setid) return;
-          var link = document.createElement("a");
-          link.className = "label-option";
-          link.href = "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + encodeURIComponent(label.setid);
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = (label.title || "Medication label") + (label.published_date ? " · " + label.published_date : "") + " · Open on DailyMed";
-          options.appendChild(link);
-        });
-        row.appendChild(options);
-        if (labels.length > 6) {
-          var more = document.createElement("a");
-          more.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
-          more.target = "_blank";
-          more.rel = "noopener noreferrer";
-          more.textContent = "See all matching labels";
-          row.appendChild(more);
-        }
-      }).catch(function () {
-        status.textContent = "";
-        var searchLink = document.createElement("a");
-        searchLink.href = "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=" + encodeURIComponent(medicationSearchName(item));
-        searchLink.target = "_blank";
-        searchLink.rel = "noopener noreferrer";
-        searchLink.textContent = "Search DailyMed";
-        row.appendChild(searchLink);
-      });
-    }
-
-    function medicationStatus(item, isStatement) {
-      var status = String(item.status || "").toLowerCase();
-      if (status === "stopped" || status === "not-taken" || status === "entered-in-error") return "stopped";
-      if (status === "completed" || status === "ended" || status === "cancelled" || status === "on-hold") return "completed";
-      if (status === "active" || status === "intended" || status === "in-progress" || status === "unknown") return "active";
-      return isStatement ? "active" : "completed";
-    }
-
-    function medicationLabel(item) {
-      return medicationName(item) || (item.medicationCodeableConcept && item.medicationCodeableConcept.text) || "Medication";
-    }
-
-    function renderMedicationBoard(data) {
-      var all = [];
-      (data.medications || []).forEach(function (item) { all.push({ resource:item, kind:"request" }); });
-      (data.medicationStatements || []).forEach(function (item) { all.push({ resource:item, kind:"statement" }); });
-      var groups = { active:[], stopped:[], completed:[] };
-      all.forEach(function (entry) { groups[medicationStatus(entry.resource, entry.kind === "statement")].push(entry); });
-      ["active","stopped","completed"].forEach(function (group) {
-        var host = document.getElementById(group + "-medications");
-        var count = document.getElementById(group + "-count");
-        host.textContent = "";
-        count.textContent = String(groups[group].length);
-        if (!groups[group].length) {
-          var empty = document.createElement("p"); empty.className = "empty";
-          empty.textContent = "No " + group + " medications recorded"; host.appendChild(empty); return;
-        }
-        groups[group].forEach(function (entry) {
-          var item = entry.resource, card = document.createElement("article");
-          card.className = "med-card";
-          var title = document.createElement("h3"); title.textContent = medicationLabel(item); card.appendChild(title);
-          var dose = (item.dosageInstruction || []).map(function (d) { return d.text || ""; }).filter(Boolean).join("; ");
-          if (!dose && item.dosage && item.dosage[0]) dose = item.dosage[0].text || "";
-          if (dose) { var p = document.createElement("p"); p.textContent = dose; card.appendChild(p); }
-          var meta = document.createElement("p"); meta.className = "med-meta";
-          meta.textContent = (entry.kind === "statement" ? "Patient-reported" : "Medication request") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
-          card.appendChild(meta);
-          appendPackageInsertLinks(item, card);
-          if (group === "active" && entry.kind === "request") {
-            var repeats = item.dispenseRequest && item.dispenseRequest.numberOfRepeatsAllowed;
-            var dispenses = (data.medicationDispenses || []).filter(function (d) {
-              return d.status === "completed" && (d.authorizingPrescription || []).some(function (ref) {
-                var reference = typeof ref === "string" ? ref : ref.reference;
-                return reference === "MedicationRequest/" + item.id || reference === "urn:uuid:" + item.id || reference === item.id;
-              });
-            }).length;
-            var refill = document.createElement("div"); refill.className = "refill-row";
-            var remaining = document.createElement("span"); remaining.className = "refill-count";
-            var dispenseReadAvailable = !!(window.fhirClient && window.fhirClient._searchAvailability && window.fhirClient._searchAvailability.MedicationDispense);
-            var refillsUsed = Math.max(0, dispenses - 1);
-            remaining.textContent = typeof repeats !== "number" ? "Refills not recorded" : !dispenseReadAvailable ? "Refills not available" : Math.max(0, repeats - refillsUsed) + " refills remaining*";
-            refill.appendChild(remaining);
-            var button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = "Request refill";
-            button.addEventListener("click", function () { submitRefillRequest(item); });
-            refill.appendChild(button); card.appendChild(refill);
-            if (typeof repeats === "number" && dispenseReadAvailable) { var note = document.createElement("p"); note.className = "hint"; note.textContent = "*Estimate assumes the first completed dispense is the initial fill and later linked dispenses use refills. Based on retrieved records."; card.appendChild(note); }
-          }
-          host.appendChild(card);
-        });
-      });
-    }
-
-    function renderNextAppointment(items) {
-      var now = new Date();
-      var upcoming = (items || []).filter(function (a) {
-        return a.status !== "cancelled" && a.status !== "noshow" && a.start && new Date(a.start) >= now;
-      }).sort(function (a,b) { return new Date(a.start) - new Date(b.start); })[0];
-      var detail = document.getElementById("appointment-detail");
-      var location = document.getElementById("appointment-location");
-      if (!upcoming) { detail.textContent = "No upcoming follow-up appointment found."; location.textContent = ""; return; }
-      detail.textContent = new Date(upcoming.start).toLocaleString(undefined, { dateStyle:"full", timeStyle:"short" }) + (upcoming.appointmentType ? " · " + codeText(upcoming.appointmentType) : "");
-      location.textContent = (upcoming.description || "") + (upcoming.participant || []).map(function (p) { return p.actor && p.actor.display ? p.actor.display : ""; }).filter(Boolean).join(" · ");
-    }
-
-    function encodeFile(file) {
-      return new Promise(function (resolve, reject) {
-        var reader = new FileReader();
-        reader.onload = function () { resolve(String(reader.result).split(",")[1]); };
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function submitRefillRequest(medication) {
-      var client = window.fhirClient;
-      if (!client) { showFormStatus("message-status", "Your FHIR session is not available. Please sign in again.", true); return; }
-      var resource = {
-        resourceType:"Communication", status:"completed", category:[{text:"Medication refill request"}],
-        subject:{reference:"Patient/" + client.patient.id},
-        sender:{reference:"Patient/" + client.patient.id},
-        sent:new Date().toISOString(),
-        payload:[{contentString:"Patient requests a refill for " + medicationLabel(medication) + ". Please review and contact the patient."}]
-      };
-      client.create(resource).then(function () {
-        showFormStatus("message-status", "Refill request submitted as a patient message. It is not a prescription.", false);
-      }).catch(function (e) { showFormStatus("message-status", "Could not submit refill request: " + (e.message || e), true); });
-    }
-
-    function showFormStatus(id, message, isError) {
-      var node = document.getElementById(id); node.textContent = message;
-      node.className = "form-status " + (isError ? "error" : "success");
-    }
-
-    document.getElementById("medication-form").addEventListener("submit", function (event) {
-      event.preventDefault();
-      var client = window.fhirClient;
-      var name = document.getElementById("med-name").value.trim();
-      if (!client || !name) return;
-      var source = document.getElementById("med-source").value;
-      var notes = document.getElementById("med-notes").value.trim();
-      var dose = document.getElementById("med-dose").value.trim();
-      var start = document.getElementById("med-start").value;
-      var resource = {
-        resourceType:"MedicationStatement", status:"active",
-        medicationCodeableConcept:{text:name},
-        subject:{reference:"Patient/" + client.patient.id},
-        informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
-        category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
-        note:[{text:"Patient-reported " + (source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
-      };
-      if (dose) resource.dosage = [{text:dose}];
-      if (start) resource.effectiveDateTime = start;
-      showFormStatus("medication-status", "Saving patient-reported medication…", false);
-      client.create(resource).then(function () {
-        showFormStatus("medication-status", "Medication added. Refresh the record to see the updated list.", false);
-        document.getElementById("medication-form").reset();
-      }).catch(function (e) { showFormStatus("medication-status", "Could not save medication: " + (e.message || e), true); });
-    });
-
-    document.getElementById("message-form").addEventListener("submit", async function (event) {
-      event.preventDefault();
-      var client = window.fhirClient;
-      if (!client) return;
-      var body = document.getElementById("message-body").value.trim();
-      var photo = document.getElementById("message-photo").files[0];
-      if (!body) return;
-      if (photo && (!/^image\/(jpeg|png|webp)$/.test(photo.type) || photo.size > 5 * 1024 * 1024)) {
-        showFormStatus("message-status", "Choose a JPEG, PNG, or WebP image no larger than 5 MB.", true); return;
-      }
-      var patientRef = {reference:"Patient/" + client.patient.id};
-      try {
-        showFormStatus("message-status", "Sending message…", false);
-        var payload = [];
-        var medication = document.getElementById("message-medication").value.trim();
-        var topic = document.getElementById("message-topic").value;
-        var textBody = (topic === "refill-request" ? "Refill request. " : topic === "symptom-report" ? "Symptom/side-effect report. " : "Medication question. ") + (medication ? "Medication: " + medication + ". " : "") + body;
-        if (photo) {
-          var data = await encodeFile(photo);
-          var doc = await client.create({
-            resourceType:"DocumentReference", status:"current", docStatus:"final",
-            type:{text:"Patient-submitted medication-related photo"},
-            subject:patientRef, date:new Date().toISOString(),
-            content:[{attachment:{contentType:photo.type,title:photo.name,data:data,creation:new Date().toISOString()}}]
-          });
-          payload.push({contentReference:{reference:"DocumentReference/" + doc.id,display:"Attached photo"}});
-        }
-        payload.unshift({contentString:textBody});
-        await client.create({
-          resourceType:"Communication", status:"completed",
-          category:[{text:"Medication-related patient message"}],
-          subject:patientRef, sender:patientRef, sent:new Date().toISOString(), payload:payload
-        });
-        showFormStatus("message-status", "Message submitted. Your care team’s system determines how it is routed.", false);
-        document.getElementById("message-form").reset();
-      } catch (e) { showFormStatus("message-status", "Could not send message: " + (e.message || e), true); }
-    });
-
     function showError(error) {
       var node = document.getElementById("error");
       node.hidden = false;
-      node.textContent = (error && error.message) || String(error);
+      node.textContent = "Sign-in did not finish. Please try again. (" + ((error && error.message) || String(error)) + ")";
     }
+  });
   </script>
 </body>
 </html>

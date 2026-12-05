@@ -12,6 +12,18 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `README.md` | Publishing instructions and how to sign in. |
 
+## Features on `index.html`
+
+- Forest green theme (`#184A45`), large text, and plain words for older adults. The top bar holds Medications, Health summary, Health link, and Sign out.
+- Every section can be closed to save room. The app remembers which ones are closed on that device.
+- **Read about this medicine** opens a pop-out with the DailyMed labels. Picking one shows its main parts from [openFDA](https://open.fda.gov/apis/drug/label/), with links to the full DailyMed label and PDF.
+- Each medicine shows what it is used for with its ICD-10-CM code. Codes come from the record when present. Otherwise the closest code is looked up by name with the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apiDoc/icd10cm/v3/doc.html) and marked with a dashed box and `*`.
+- **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
+- Barcode scanning uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). If the camera is blocked, the app says so and offers a saved picture instead.
+- **Message my care team** has more reasons, including "Something else" with a box to type your own reason, and can take a photo with the camera.
+
+The camera needs HTTPS (GitHub Pages is HTTPS) or `localhost`.
+
 ## Publish and verify
 
 1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
