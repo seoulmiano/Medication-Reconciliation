@@ -136,7 +136,8 @@
   .photo-preview img { width:96px; height:96px; object-fit:cover; border-radius:10px; border:2px solid var(--line); }
 
   /* ---------- Pop-out windows (DailyMed and camera) ---------- */
-  dialog.pop { border:0; padding:0; border-radius:16px; width:min(760px,calc(100% - 24px)); max-height:calc(100vh - 40px); box-shadow:0 20px 60px rgba(0,0,0,.3); color:var(--ink); }
+  /* The reset at the top removes the browser's auto margins, so center pop-outs here. */
+  dialog.pop { position:fixed; inset:0; margin:auto; height:fit-content; border:0; padding:0; border-radius:16px; width:min(760px,calc(100% - 24px)); max-height:calc(100vh - 40px); box-shadow:0 20px 60px rgba(0,0,0,.3); color:var(--ink); }
   dialog.pop[open] { animation:pop 180ms var(--ease) both; }
   dialog.pop::backdrop { background:rgba(14,47,43,.55); animation:fade 180ms ease both; }
   .pop-head { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--brand); color:#fff; padding:14px 18px; z-index:1; }
