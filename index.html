@@ -8,7 +8,6 @@
   <!-- Open connections early so the first lookups feel instant. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://clinicaltables.nlm.nih.gov" crossorigin>
-  <link rel="preconnect" href="https://dailymed.nlm.nih.gov" crossorigin>
   <link rel="preconnect" href="https://api.fda.gov" crossorigin>
   <script defer src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
@@ -237,7 +236,7 @@
               <div class="fold-body"><div class="fold-inner"><div class="fold-pad" id="completed-medications"></div></div></div>
             </section>
           </div>
-          <p class="hint" style="margin-top:12px">Tap “Read about this medicine” to see its official label from DailyMed (U.S. National Library of Medicine). Check that the strength and maker match your bottle.</p>
+          <p class="hint" style="margin-top:12px">Tap “Read about this medicine” to see its official label (DailyMed labels, from the FDA). Check that the strength and maker match your bottle.</p>
         </div></div></div>
       </section>
 
@@ -726,7 +725,7 @@
     }
 
     // ================= DailyMed pop-out =================
-    // DailyMed lists the official labels for a medicine. We fetch only when the
+    // Official labels (from DailyMed, served by openFDA). We fetch only when the
     // patient opens the pop-out, so the page loads faster. Picking a label shows
     // its main parts (from openFDA, which uses the same DailyMed set id) right
     // here, instead of sending the patient to another tab.
@@ -753,17 +752,44 @@
         .replace(/[(),\[\]]/g, " ").replace(/\s+/g, " ").trim() || name;
     }
 
+    // DailyMed's own web service does not allow calls from other websites
+    // (no CORS), so the browser blocks it. openFDA serves the same DailyMed
+    // labels (same set id) and does allow browser calls.
+    function openFdaLabels(search) {
+      var url = "https://api.fda.gov/drug/label.json?search=" + search + "&limit=10";
+      return fetch(url).then(function (response) {
+        if (response.status === 404) return { results: [] }; // openFDA answers 404 when nothing matches
+        if (!response.ok) throw new Error("openFDA returned " + response.status);
+        return response.json();
+      }).then(function (json) { return json.results || []; });
+    }
+
+    function openFdaPhrase(field, text) {
+      return field + ":%22" + encodeURIComponent(text).replace(/%20/g, "+") + "%22";
+    }
+
+    function labelSummary(doc) {
+      var o = doc.openfda || {};
+      var brand = (o.brand_name || [])[0], generic = (o.generic_name || [])[0];
+      var title = titleCase(String(brand || generic || "Medicine label").toLowerCase());
+      if (brand && generic && brand.toLowerCase() !== generic.toLowerCase()) title += " (" + generic.toLowerCase() + ")";
+      var details = [(o.manufacturer_name || [])[0], (o.route || []).map(function (r) { return r.toLowerCase(); }).join(", ")].filter(Boolean).join(" · ");
+      var t = String(doc.effective_time || "");
+      var date = /^\d{8}$/.test(t) ? new Date(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8)).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+      return { setid: doc.set_id, title: title, details: details, published_date: date, doc: doc };
+    }
+
     function getPackageInsertResults(item) {
       var rxcui = medicationRxCui(item);
-      var query = rxcui ? "rxcui=" + encodeURIComponent(rxcui) : "drug_name=" + encodeURIComponent(medicationSearchName(item));
-      var url = "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?" + query + "&pagesize=10&page=1";
-      if (!packageInsertCache[url]) {
-        packageInsertCache[url] = fetch(url, { headers: { Accept: "application/json" } })
-          .then(function (response) { if (!response.ok) throw new Error("DailyMed returned " + response.status); return response.json(); })
-          .then(function (payload) { return Array.isArray(payload.data) ? payload.data : []; })
-          .catch(function (e) { delete packageInsertCache[url]; throw e; });
+      var name = medicationSearchName(item);
+      var key = rxcui + "|" + name.toLowerCase();
+      if (!packageInsertCache[key]) {
+        var byName = function () { return openFdaLabels("(" + openFdaPhrase("openfda.generic_name", name) + "+" + openFdaPhrase("openfda.brand_name", name) + ")"); };
+        packageInsertCache[key] = (rxcui ? openFdaLabels(openFdaPhrase("openfda.rxcui", rxcui)).then(function (r) { return r.length ? r : byName(); }) : byName())
+          .then(function (docs) { return docs.filter(function (d) { return d.set_id; }).map(labelSummary); })
+          .catch(function (e) { delete packageInsertCache[key]; throw e; });
       }
-      return packageInsertCache[url];
+      return packageInsertCache[key];
     }
 
     function dailyMedSearchUrl(item) {
@@ -799,9 +825,10 @@
         labelBody.appendChild(el("p", "hint", "Check the strength (like 10 mg), the type (pill or liquid), and the maker."));
         var list = el("div", "label-list");
         labels.slice(0, 8).forEach(function (label) {
-          if (!label.setid) return;
           var b = el("button", "label-pick"); b.type = "button";
           b.appendChild(el("strong", "", label.title || "Medicine label"));
+          if (label.details) b.appendChild(el("span", "", label.details));
+          if (label.published_date) b.appendChild(document.createElement("br"));
           if (label.published_date) b.appendChild(el("span", "hint", "Updated " + label.published_date));
           b.addEventListener("click", function () { showLabelDetail(item, label); });
           list.appendChild(b);
@@ -810,7 +837,8 @@
         if (labels.length > 8) { var more = el("p"); more.appendChild(externalLink(dailyMedSearchUrl(item), "See all labels on DailyMed")); labelBody.appendChild(more); }
       }).catch(function () {
         labelBody.textContent = "";
-        labelBody.appendChild(el("p", "camera-msg error", "We could not reach DailyMed right now. Please try again soon."));
+        labelBody.appendChild(el("p", "camera-msg error", "We could not load medicine labels right now. Please try again soon."));
+        var ext = el("p"); ext.appendChild(externalLink(dailyMedSearchUrl(item), "Search on the DailyMed website")); labelBody.appendChild(ext);
         var retry = el("button", "btn secondary", "Try again"); retry.type = "button";
         retry.addEventListener("click", function () { showLabelList(item); });
         labelBody.appendChild(retry);
@@ -840,10 +868,8 @@
       links.appendChild(externalLink("https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=" + encodeURIComponent(label.setid), "Full label on DailyMed"));
       links.appendChild(externalLink("https://dailymed.nlm.nih.gov/dailymed/downloadpdf.cfm?setId=" + encodeURIComponent(label.setid), "Printable label (PDF)"));
 
-      fetch("https://api.fda.gov/drug/label.json?search=set_id:%22" + encodeURIComponent(label.setid) + "%22&limit=1")
-        .then(function (r) { if (!r.ok) throw new Error("not found"); return r.json(); })
-        .then(function (json) {
-          var doc = (json.results || [])[0];
+      Promise.resolve(label.doc)
+        .then(function (doc) {
           if (!doc) throw new Error("not found");
           status.remove();
           labelBody.appendChild(el("p", "hint", "This is the official drug label. Ask your pharmacist if something is not clear."));
