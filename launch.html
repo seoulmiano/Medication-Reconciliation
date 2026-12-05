@@ -4,15 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#184A45">
-  <title>Sign in | SMART Patient App</title>
+  <title>Sign in | Med Recon</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Med Recon">
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     :root { --brand:#184A45; --brand-dark:#0E2F2B; --brand-soft:#E6F0EE; --ink:#16211F; --font-body:"Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif; }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { min-height:100vh; display:flex; flex-direction:column; color:var(--ink); background:#F6F9F8; font:18px/1.6 var(--font-body); }
     .topbar { background:var(--brand); color:#fff; padding:14px 20px; }
-    .brand { color:#fff; font-size:1.25rem; font-weight:800; text-decoration:none; line-height:1.1; }
-    .brand small { display:block; font-size:.72rem; font-weight:600; letter-spacing:.12em; opacity:.85; text-transform:uppercase; }
+    .brand { display:inline-block; line-height:0; }
+    .brand img { display:block; height:56px; width:auto; }
+    .splash-logo { display:block; width:min(420px,100%); height:auto; margin:0 auto 20px; animation:rise 240ms ease both; }
     main { width:min(720px,calc(100% - 32px)); margin:auto; padding:48px 0; }
     .launch-card { background:#fff; border:1px solid #C9D6D3; border-top:6px solid var(--brand); border-radius:12px; padding:32px; animation:rise 180ms ease both; }
     h1 { color:var(--brand-dark); font-size:1.8rem; line-height:1.2; margin-bottom:12px; }
@@ -27,8 +33,9 @@
   </style>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="./">My Medicines<small>Medication check</small></a></header>
+  <header class="topbar"><a class="brand" href="./"><img src="images/med-recon-logo-reversed.png" alt="Med Recon home" width="203" height="56"></a></header>
   <main><section class="launch-card">
+    <img class="splash-logo" src="images/med-recon-logo.png" alt="Med Recon" width="420" height="116">
     <h1><span class="spinner" aria-hidden="true"></span>Signing you in…</h1>
     <p>We are taking you to the sign-in page. Sign in there. Then you will come back here.</p>
     <p id="error" role="alert"></p>

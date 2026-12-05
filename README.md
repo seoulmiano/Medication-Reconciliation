@@ -1,4 +1,7 @@
-# SMART Patient App
+# Med Recon
+
+<img src="images/med-recon-logo.png" alt="Med Recon logo" width="360">
+
 
 A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
 
@@ -9,6 +12,8 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
 | `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
 | `health.html` | Static hosting smoke check. |
+| `images/` | Med Recon logos and app icons. |
+| `manifest.webmanifest` | App name and icons for “Add to Home Screen”. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `README.md` | Publishing instructions and how to sign in. |
 

@@ -4,7 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#184A45">
-  <title>My medicines | SMART Patient App</title>
+  <title>Med Recon | My medicines</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Med Recon">
   <!-- Open connections early so the first lookups feel instant. -->
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://clinicaltables.nlm.nih.gov" crossorigin>
@@ -37,8 +42,8 @@
   /* ---------- Top bar: brand, page links, and Sign out together ---------- */
   .topbar { position:sticky; top:0; z-index:20; background:var(--brand); color:#fff; box-shadow:0 2px 8px rgba(0,0,0,.15); }
   .topbar-inner { max-width:1200px; margin:0 auto; padding:10px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px 24px; flex-wrap:wrap; }
-  .brand { color:#fff; text-decoration:none; font-size:1.25rem; font-weight:800; letter-spacing:.02em; line-height:1.1; }
-  .brand small { display:block; font-size:.72rem; font-weight:600; letter-spacing:.12em; opacity:.85; text-transform:uppercase; }
+  .brand { display:block; line-height:0; border-radius:8px; }
+  .brand img { display:block; height:56px; width:auto; }
   .nav { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
   .nav a, .nav button { color:#fff; background:transparent; border:0; text-decoration:none; font:inherit; font-weight:700; font-size:1rem; padding:10px 14px; border-radius:999px; cursor:pointer; min-height:44px; transition:background-color var(--fast) var(--ease); }
   .nav a:hover, .nav button:hover { background:rgba(255,255,255,.14); }
@@ -167,13 +172,13 @@
   .footer-inner { max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 
   @media (max-width:900px) { .medication-board,.tools-grid,.summary-grid { grid-template-columns:1fr; } }
-  @media (max-width:600px) { body { font-size:17px; } .topbar { position:static; } html { scroll-padding-top:8px; } .topbar-inner { padding:8px 12px; gap:6px; } .nav { flex-wrap:nowrap; overflow-x:auto; width:100%; } .nav a,.nav button { white-space:nowrap; } .nav a,.nav button { padding:8px 10px; font-size:.95rem; } main { padding:16px 12px 40px; } .hero { padding:20px; } .fold-pad { padding:0 14px 16px; } .fold-toggle { padding:12px 14px; font-size:1.2rem; } .pop-body { padding:14px; } }
+  @media (max-width:600px) { body { font-size:17px; } .brand img { height:44px; width:auto; } .topbar { position:static; } html { scroll-padding-top:8px; } .topbar-inner { padding:8px 12px; gap:6px; } .nav { flex-wrap:nowrap; overflow-x:auto; width:100%; } .nav a,.nav button { white-space:nowrap; } .nav a,.nav button { padding:8px 10px; font-size:.95rem; } main { padding:16px 12px 40px; } .hero { padding:20px; } .fold-pad { padding:0 14px 16px; } .fold-toggle { padding:12px 14px; font-size:1.2rem; } .pop-body { padding:14px; } }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./" aria-label="My medicines home">My Medicines<small>Medication check</small></a>
+      <a class="brand" href="./"><img src="images/med-recon-logo-reversed.png" alt="Med Recon home" width="203" height="56"></a>
       <nav class="nav" aria-label="Main">
         <a href="#meds-section">Medications</a>
         <a href="#summary-section">Health summary</a>
@@ -186,7 +191,7 @@
 
   <main>
     <section class="hero">
-      <h1>My medicines</h1>
+      <h1>Med Recon</h1>
       <p>See your medicines. Tell your care team about changes.</p>
       <div class="who" id="identity" aria-live="polite"></div>
     </section>
@@ -1546,7 +1551,7 @@
         subject: { reference: "urn:uuid:" + patient.id },
         date: new Date().toISOString(),
         title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
+        author: [{ display: "Med Recon" }],
         section: [
           section("Problems", "11450-4", problems),
           section("Allergies and intolerances", "48765-2", allergies),
