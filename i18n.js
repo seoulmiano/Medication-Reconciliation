@@ -251,7 +251,12 @@
 
     // Footer
     "Patient-facing SMART on FHIR demo": "Demo SMART on FHIR per i pazienti",
-    "Medicine labels: DailyMed and openFDA. Codes: NLM Clinical Tables.": "Foglietti dei medicinali: DailyMed e openFDA. Codici: NLM Clinical Tables."
+    "Medicine labels: DailyMed and openFDA. Codes: NLM Clinical Tables.": "Foglietti dei medicinali: DailyMed e openFDA. Codici: NLM Clinical Tables.",
+    "Medicine labels: DailyMed and openFDA. Italian medicines: AIFA. Codes: NLM Clinical Tables.": "Foglietti dei medicinali: DailyMed e openFDA. Medicinali italiani: AIFA. Codici: NLM Clinical Tables.",
+
+    // Italian medicine codes (AIC) and AIFA lookup
+    "See this medicine on AIFA Medicinali": "Vedi questo medicinale su AIFA Medicinali",
+    "Italian medicines: AIFA.": "Medicinali italiani: AIFA."
   };
 
   // Text with a changing part. Each entry is [English pattern, Italian].
@@ -268,6 +273,9 @@
     [/^Remove (.+)$/, "Rimuovi $1"],
     [/^We read the code “([\s\S]*)” but it is not a medicine code\. Please type the name\.$/, "Abbiamo letto il codice “$1” ma non è il codice di un medicinale. Scrivi il nome."],
     [/^Found it: ([\s\S]+)\. Please check that it matches your bottle\.$/, "Trovato: $1. Controlla che corrisponda alla tua confezione."],
+    [/^Found it: ([\s\S]+)\. Please check that it matches your box\.$/, "Trovato: $1. Controlla che corrisponda alla tua confezione."],
+    [/^Found an Italian medicine code \(AIC ([^)]+)\)\. Looking it up in the AIFA database…$/, "Trovato un codice di medicinale italiano (AIC $1). Ricerca nella banca dati AIFA in corso…"],
+    [/^We read the Italian medicine code \(AIC ([^)]+)\) but could not find it in the AIFA database\. Please type the name\.$/, "Abbiamo letto il codice del medicinale italiano (AIC $1) ma non lo abbiamo trovato nella banca dati AIFA. Scrivi il nome."],
     [/^Could not make a health link \((\d+)\)\.$/, "Non è stato possibile creare il link salute ($1)."],
     [/^Could not save the locked summary \((\d+)\)\.$/, "Non è stato possibile salvare il riepilogo protetto ($1)."],
     [/^Sign-in did not finish\. Please try again\. \(([\s\S]*)\)$/, "L’accesso non è stato completato. Riprova. ($1)"]
