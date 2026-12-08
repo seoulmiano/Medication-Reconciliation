@@ -11,7 +11,7 @@
 - **Sign in as a patient** against the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) with a standalone SMART on FHIR launch.
 - **Review every medicine** grouped as Taking now, Stopped, and Finished, each with what it is used for and its ICD-10-CM code.
 - **Read the official label** for any medicine, from DailyMed via [openFDA](https://open.fda.gov/apis/drug/label/).
-- **Add a medicine** by typing, by scanning a barcode or QR code, or by taking a photo of the label.
+- **Add a medicine** by typing, by scanning a U.S. or Italian barcode or a QR code, or by taking a photo of the label.
 - **Message your care team** to ask a question, ask for a refill, or report a problem, with an optional photo.
 - **Share your record** as an [International Patient Summary](https://hl7.org/fhir/uv/ips/) inside a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) QR code.
 - **Plain static files.** No framework, no build step, no backend. It runs on GitHub Pages.
@@ -31,7 +31,7 @@ It is designed for older adults: a forest green theme (`#184A45`), large text, a
 - **Diagnosis codes.** ICD-10-CM codes come from the record when present. Otherwise the closest code is looked up by name with the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apiDoc/icd10cm/v3/doc.html) and marked with a dashed box and `*`.
 - **Medicine labels.** **Read about this medicine** opens a pop-out with the official DailyMed labels, loaded from openFDA because the DailyMed web service blocks calls from other websites. Picking one shows its main parts, with links to the full DailyMed label and PDF.
 - **Adding medicines.** **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
-- **Barcode scanning.** Uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). If the camera is blocked, the app says so and offers a saved picture instead.
+- **Barcode scanning.** Uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). Italian packs are recognized by their AIC code, from the Code 32 *bollino* barcode or GS1 DataMatrix AI (716). The app checks the AIC check digit and looks the pack up in the [AIFA medicines database](https://medicinali.aifa.gov.it/), then saves the AIC and ATC codes on the MedicationStatement. If the camera is blocked, the app says so and offers a saved picture instead.
 - **Messaging.** **Message my care team** offers several reasons, including "Something else" with a box to type your own, and can take a photo with the camera.
 
 ### Files
@@ -85,7 +85,7 @@ A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`
 Requirements:
 
 - A modern browser. The camera features need HTTPS (GitHub Pages is HTTPS) or `localhost`.
-- Network access to the SMART Health IT sandbox, openFDA, NLM Clinical Tables, and the SHL demo API.
+- Network access to the SMART Health IT sandbox, openFDA, AIFA, NLM Clinical Tables, and the SHL demo API.
 
 
 ## 💭 Feedback and Contributing
