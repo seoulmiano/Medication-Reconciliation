@@ -14,6 +14,7 @@
 - **Add a medicine** by typing, by scanning a U.S. or Italian barcode or a QR code, or by taking a photo of the label.
 - **Message your care team** to ask a question, ask for a refill, or report a problem, with an optional photo.
 - **Share your record** as an [International Patient Summary](https://hl7.org/fhir/uv/ips/) inside a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) QR code.
+- **English or Italian.** An **EN / IT** switch in the top bar changes the whole page.
 - **Plain static files.** No framework, no build step, no backend. It runs on GitHub Pages.
 
 
@@ -21,7 +22,7 @@
 
 Med Recon is a patient-facing app for reviewing and updating over-the-counter and prescription medicines. The patient signs in against the SMART Health IT R4 sandbox. The app then builds an International Patient Summary from that record and can create a SMART Health Link for it.
 
-It is designed for older adults: a forest green theme (`#184A45`), large text, and plain words. The top bar holds Medications, Health summary, Health link, and Sign out. Every section can be closed to save room, and the app remembers which ones are closed on that device.
+It is designed for older adults: a forest green theme (`#184A45`), large text, and plain words. The top bar holds Medications, Health summary, Health link, Sign out, and an EN / IT language switch. Every section can be closed to save room, and the app remembers which ones are closed on that device.
 
 ### How it works
 
@@ -32,6 +33,7 @@ It is designed for older adults: a forest green theme (`#184A45`), large text, a
 - **Medicine labels.** **Read about this medicine** opens a pop-out with the official DailyMed labels, loaded from openFDA because the DailyMed web service blocks calls from other websites. Picking one shows its main parts, with links to the full DailyMed label and PDF.
 - **Adding medicines.** **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
 - **Barcode scanning.** Uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). Italian packs are recognized by their AIC code, from the Code 32 *bollino* barcode or GS1 DataMatrix AI (716). The app checks the AIC check digit and looks the pack up in the [AIFA medicines database](https://medicinali.aifa.gov.it/), then saves the AIC and ATC codes on the MedicationStatement. If the camera is blocked, the app says so and offers a saved picture instead.
+- **Language.** **EN / IT** switches the page between English and Italian. The choice is saved on that device; without one, the browser language decides. Translations live in `i18n.js`: add the English text and its Italian there. Text from the record and from outside services (like FDA labels) stays as it is.
 - **Messaging.** **Message my care team** offers several reasons, including "Something else" with a box to type your own, and can take a photo with the camera.
 
 ### Files
@@ -40,6 +42,7 @@ It is designed for older adults: a forest green theme (`#184A45`), large text, a
 | --- | --- |
 | `index.html` | App home and OAuth redirect target. Shows the medicines, the International Patient Summary, and the health link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `i18n.js` | English / Italian language switch and the Italian translations. |
 | `launch/launch.html` | Optional patient picker. Opens the [SMART patient browser](https://patient-browser.smarthealthit.org) to choose any sandbox patient, then signs in as that patient. |
 | `health.html` | Static hosting smoke check. |
 | `images/` | Med Recon logos and app icons. |
