@@ -11,6 +11,7 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
 | --- | --- |
 | `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `i18n.js` | English / Italian language switch and the Italian translations. |
 | `health.html` | Static hosting smoke check. |
 | `images/` | Med Recon logos and app icons. |
 | `manifest.webmanifest` | App name and icons for “Add to Home Screen”. |
@@ -25,6 +26,7 @@ A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in agains
 - Each medicine shows what it is used for with its ICD-10-CM code. Codes come from the record when present. Otherwise the closest code is looked up by name with the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apiDoc/icd10cm/v3/doc.html) and marked with a dashed box and `*`.
 - **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
 - Barcode scanning uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). If the camera is blocked, the app says so and offers a saved picture instead.
+- **EN / IT** in the top right corner switches the page between English and Italian. The choice is saved on that device; without one, the browser language decides. Translations live in `i18n.js`: add the English text and its Italian there. Text from the record and from outside services (like FDA labels) stays as it is.
 - **Message my care team** has more reasons, including "Something else" with a box to type your own reason, and can take a photo with the camera.
 
 The camera needs HTTPS (GitHub Pages is HTTPS) or `localhost`.
