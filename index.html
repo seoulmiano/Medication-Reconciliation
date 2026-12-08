@@ -348,7 +348,7 @@
     <p id="error" class="error" hidden role="alert"></p>
   </main>
 
-  <footer class="footer"><div class="footer-inner"><span>Patient-facing SMART on FHIR demo</span><span>Medicine labels: DailyMed and openFDA. Codes: NLM Clinical Tables.</span></div></footer>
+  <footer class="footer"><div class="footer-inner"><span>Patient-facing SMART on FHIR demo</span><span>Medicine labels: DailyMed and openFDA. Italian medicines: AIFA. Codes: NLM Clinical Tables.</span></div></footer>
 
   <!-- Pop-out: medicine label from DailyMed -->
   <dialog id="label-dialog" class="pop" aria-labelledby="label-title">
@@ -378,6 +378,8 @@
     var ICD10_SYSTEM = "http://hl7.org/fhir/sid/icd-10-cm";
     var RXNORM_SYSTEM = "http://www.nlm.nih.gov/research/umls/rxnorm";
     var NDC_SYSTEM = "http://hl7.org/fhir/sid/ndc";
+    var AIC_SYSTEM = "urn:oid:2.16.840.1.113883.2.9.6.1.5"; // Italian AIC (Autorizzazione all'Immissione in Commercio) package code
+    var ATC_SYSTEM = "http://www.whocc.no/atc";
 
     setupFolds();
 
@@ -962,7 +964,7 @@
         });
     }
 
-    var selectedMed = null;     // { name, rxcui, ndc, display }
+    var selectedMed = null;     // { name, rxcui, ndc, display } or, for an Italian pack, { name, display, aic, atc }
     var selectedDiagnoses = []; // [{ code, name }] or [{ text }]
 
     document.querySelectorAll("[data-suggest]").forEach(setupSuggest);
@@ -1270,11 +1272,147 @@
       return next();
     }
 
+    // ---------- Italian medicines (AIFA) ----------
+    // Italian packs carry the 9-digit AIC code in one of these ways:
+    //  - the "bollino" barcode: Code 32 (Italian Pharmacode), printed as "A" + 9 digits. Readers that
+    //    only know Code 39 give the raw 6-character base-32 text instead, so we convert it back.
+    //  - a GS1 DataMatrix with AI (716), the Italian national reimbursement number (the AIC).
+    // The last AIC digit is a check digit, which keeps random Code 39 or number codes from matching.
+    var CODE32_ALPHABET = "0123456789BCDFGHJKLMNPQRSTUVWXYZ";
+
+    function aicCheckDigitOk(aic) {
+      if (!/^\d{9}$/.test(aic)) return false;
+      var sum = 0;
+      for (var i = 0; i < 8; i++) {
+        var d = Number(aic[i]);
+        if (i % 2 === 1) { d *= 2; if (d > 9) d -= 9; }
+        sum += d;
+      }
+      return sum % 10 === Number(aic[8]);
+    }
+
+    function code32ToAic(text) {
+      if (!/^[0-9B-DF-HJ-NP-TV-Z]{6}$/.test(text)) return null;
+      var n = 0;
+      for (var i = 0; i < 6; i++) n = n * 32 + CODE32_ALPHABET.indexOf(text[i]);
+      if (n > 999999999) return null;
+      var aic = String(n).padStart(9, "0");
+      return aicCheckDigitOk(aic) ? aic : null;
+    }
+
+    // Reads GS1 element strings with or without brackets: "(01)...(716)012745093" or raw with FNC1 (\x1d).
+    function gs1Field(text, ai) {
+      var bracketed = new RegExp("\\(" + ai + "\\)([^(\\x1d]+)").exec(text);
+      if (bracketed) return bracketed[1];
+      var fixed = { "00": 18, "01": 14, "02": 14, "11": 6, "12": 6, "13": 6, "15": 6, "16": 6, "17": 6, "20": 2 };
+      var s = text.replace(/^\][A-Za-z]\d/, "").replace(/^\x1d/, "");
+      var guard = 0;
+      while (s.length && guard++ < 20) {
+        var code = null, len = null;
+        if (fixed[s.slice(0, 2)]) { code = s.slice(0, 2); len = fixed[code]; }
+        else if (/^(10|21|22|90|91|92|93|94|95|96|97|98|99|240|241|7\d\d)/.test(s)) code = /^(10|21|22|9\d|24[01]|7\d\d)/.exec(s)[1];
+        else return null;
+        var rest = s.slice(code.length);
+        var value;
+        if (len) { value = rest.slice(0, len); s = rest.slice(len).replace(/^\x1d/, ""); }
+        else { var end = rest.indexOf("\x1d"); value = end === -1 ? rest : rest.slice(0, end); s = end === -1 ? "" : rest.slice(end + 1); }
+        if (code === ai) return value;
+      }
+      return null;
+    }
+
+    // Returns the 9-digit AIC from a scanned Italian code, or null.
+    function aicFromScan(raw) {
+      var text = String(raw || "").trim();
+      var m = /^A?(\d{9})$/i.exec(text);
+      if (m && aicCheckDigitOk(m[1])) return m[1];
+      var fromCode32 = code32ToAic(text.toUpperCase());
+      if (fromCode32) return fromCode32;
+      var nhrn = gs1Field(text, "716");
+      if (nhrn) {
+        var digits = nhrn.replace(/\D/g, "");
+        if (/^\d{9}$/.test(digits)) return digits;
+      }
+      return null;
+    }
+
+    // Looks up an AIC package code in the AIFA medicines database (the same service medicinali.aifa.gov.it uses).
+    function lookupAic(aic) {
+      return fetch("https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/formadosaggio/ricerca?query=" + encodeURIComponent(aic) + "&page=0&spellingCorrection=true")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (json) {
+          var forms = (json && json.data && json.data.content) || [];
+          for (var i = 0; i < forms.length; i++) {
+            var packs = forms[i].confezioni || [];
+            for (var j = 0; j < packs.length; j++) {
+              if (packs[j].aic === aic) return { form: forms[i], pack: packs[j] };
+            }
+          }
+          return null;
+        })
+        .catch(function () { return null; });
+    }
+
+    function aifaDetailUrl(formId) {
+      return "https://medicinali.aifa.gov.it/it/#/it/dettaglio/" + encodeURIComponent(formId);
+    }
+
+    // User-facing text for Italian scans, kept together so it is easy to translate.
+    var AIC_TEXT = {
+      lookingUp: "Found an Italian medicine code (AIC {aic}). Looking it up in the AIFA database…",
+      notFound: "We read the Italian medicine code (AIC {aic}) but could not find it in the AIFA database. Please type the name.",
+      found: "Found it: {name}. Please check that it matches your box.",
+      aifaLink: "See this medicine on AIFA Medicinali"
+    };
+    function fillText(template, values) {
+      return template.replace(/\{(\w+)\}/g, function (_, k) { return values[k] != null ? values[k] : ""; });
+    }
+
+    // otherwise() runs when the code is not in AIFA, so a code that only looks Italian can still be tried as a U.S. code.
+    function handleAicScan(aic, otherwise) {
+      var status = "scan-status";
+      showFormStatus(status, fillText(AIC_TEXT.lookingUp, { aic: aic }), false);
+      lookupAic(aic).then(function (hit) {
+        if (!hit) {
+          if (otherwise) otherwise();
+          else showFormStatus(status, fillText(AIC_TEXT.notFound, { aic: aic }), true);
+          return;
+        }
+        var f = hit.form, pack = hit.pack, med = f.medicinale || {};
+        var name = titleCase(String(med.denominazioneMedicinale || "Medicine").toLowerCase());
+        var ingredients = (f.principiAttiviIt || []).map(function (a) { return titleCase(String(a).toLowerCase()); }).join(", ");
+        var generic = ingredients && ingredients.toLowerCase() !== name.toLowerCase() ? " (" + ingredients + ")" : "";
+        var display = name + generic + (f.descrizioneFormaDosaggio ? " " + f.descrizioneFormaDosaggio : "");
+        selectedMed = { name: name, display: display, aic: aic, atc: (f.codiceAtc || [])[0] || "", aifaId: f.id || "", pack: pack.denominazionePackage || "" };
+        document.getElementById("med-name").value = display;
+        hideStrengths(document.querySelector('[data-suggest="med"]'));
+        // flagPrescrizione "1" means a prescription is needed in Italy; "0" means it is sold without one.
+        if (pack.flagPrescrizione === "0") document.getElementById("med-source").value = "over-the-counter";
+        else if (pack.flagPrescrizione === "1") document.getElementById("med-source").value = "out-of-network";
+        showFormStatus(status, fillText(AIC_TEXT.found, { name: display }), false);
+        if (f.id) {
+          var statusEl = document.getElementById(status);
+          statusEl.appendChild(document.createTextNode(" "));
+          var link = el("a", "", AIC_TEXT.aifaLink);
+          link.href = aifaDetailUrl(f.id); link.target = "_blank"; link.rel = "noopener noreferrer";
+          statusEl.appendChild(link);
+        }
+        document.getElementById("med-dose").focus();
+      });
+    }
+
     document.getElementById("scan-med").addEventListener("click", function () {
       openCamera("scan", handleScan);
     });
 
     function handleScan(result) {
+      var aic = aicFromScan(result.text);
+      var hasNdc = ndcCandidates(result.text).length > 0;
+      if (aic) { handleAicScan(aic, hasNdc ? function () { handleNdcScan(result); } : null); return; }
+      handleNdcScan(result);
+    }
+
+    function handleNdcScan(result) {
       var status = "scan-status";
       var candidates = ndcCandidates(result.text);
       if (!candidates.length) {
@@ -1398,6 +1536,8 @@
       var codings = [];
       if (selectedMed && selectedMed.rxcui) codings.push({ system: RXNORM_SYSTEM, code: String(selectedMed.rxcui), display: selectedMed.display });
       if (selectedMed && selectedMed.ndc) codings.push({ system: NDC_SYSTEM, code: selectedMed.ndc });
+      if (selectedMed && selectedMed.aic) codings.push({ system: AIC_SYSTEM, code: selectedMed.aic, display: selectedMed.display + (selectedMed.pack ? " " + selectedMed.pack : "") });
+      if (selectedMed && selectedMed.atc) codings.push({ system: ATC_SYSTEM, code: selectedMed.atc });
       if (codings.length) concept.coding = codings;
       var resource = {
         resourceType:"MedicationStatement", status:"active",
