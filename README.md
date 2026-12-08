@@ -1,48 +1,93 @@
-# Med Recon
+# <img src="images/med-recon-logo.png" alt="Med Recon" width="360">
 
-<img src="images/med-recon-logo.png" alt="Med Recon logo" width="360">
+[![Live demo](https://img.shields.io/badge/demo-GitHub%20Pages-184A45)](https://seoulmiano.github.io/Medication-Reconciliation/)
+[![SMART on FHIR](https://img.shields.io/badge/SMART%20on%20FHIR-R4-184A45)](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+
+> *See your medicines. Tell your care team about changes.*
 
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+## 🌟 Highlights
 
-## Files
+- **Sign in as a patient** against the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/) with a standalone SMART on FHIR launch.
+- **Review every medicine** grouped as Taking now, Stopped, and Finished, each with what it is used for and its ICD-10-CM code.
+- **Read the official label** for any medicine, from DailyMed via [openFDA](https://open.fda.gov/apis/drug/label/).
+- **Add a medicine** by typing, by scanning a barcode or QR code, or by taking a photo of the label.
+- **Message your care team** to ask a question, ask for a refill, or report a problem, with an optional photo.
+- **Share your record** as an [International Patient Summary](https://hl7.org/fhir/uv/ips/) inside a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) QR code.
+- **Plain static files.** No framework, no build step, no backend. It runs on GitHub Pages.
+
+
+## ℹ️ Overview
+
+Med Recon is a patient-facing app for reviewing and updating over-the-counter and prescription medicines. The patient signs in against the SMART Health IT R4 sandbox. The app then builds an International Patient Summary from that record and can create a SMART Health Link for it.
+
+It is designed for older adults: a forest green theme (`#184A45`), large text, and plain words. The top bar holds Medications, Health summary, Health link, and Sign out. Every section can be closed to save room, and the app remembers which ones are closed on that device.
+
+### How it works
+
+- **Sign-in.** `launch.html` starts a patient standalone launch with [`fhirclient`](https://github.com/smart-on-fhir/client-js) (`FHIR.oauth2.authorize()`). The scope includes `patient/Patient.read` plus the summary and medication resources (AllergyIntolerance, Condition, MedicationRequest, MedicationStatement, MedicationDispense, Appointment, Immunization, Observation), and write access for MedicationStatement, Communication, and DocumentReference.
+- **Health summary.** The sandbox does not implement `Patient/$summary`, so `index.html` assembles the International Patient Summary in the browser.
+- **Health link.** **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away in the [SHL viewer](https://viewer.tcpdev.org/).
+- **Diagnosis codes.** ICD-10-CM codes come from the record when present. Otherwise the closest code is looked up by name with the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apiDoc/icd10cm/v3/doc.html) and marked with a dashed box and `*`.
+- **Medicine labels.** **Read about this medicine** opens a pop-out with the official DailyMed labels, loaded from openFDA because the DailyMed web service blocks calls from other websites. Picking one shows its main parts, with links to the full DailyMed label and PDF.
+- **Adding medicines.** **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
+- **Barcode scanning.** Uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). If the camera is blocked, the app says so and offers a saved picture instead.
+- **Messaging.** **Message my care team** offers several reasons, including "Something else" with a box to type your own, and can take a photo with the camera.
+
+### Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows an International Patient Summary and can create a SMART Health Link. |
+| `index.html` | App home and OAuth redirect target. Shows the medicines, the International Patient Summary, and the health link. |
 | `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
+| `launch/launch.html` | Optional patient picker. Opens the [SMART patient browser](https://patient-browser.smarthealthit.org) to choose any sandbox patient, then signs in as that patient. |
 | `health.html` | Static hosting smoke check. |
 | `images/` | Med Recon logos and app icons. |
 | `manifest.webmanifest` | App name and icons for “Add to Home Screen”. |
+| `prompts/` | Prompts used to build features with an AI coding assistant. |
+| `docs/screenshots/` | Screenshots used in this README. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
 
-## Features on `index.html`
+### ✍️ Authors
 
-- Forest green theme (`#184A45`), large text, and plain words for older adults. The top bar holds Medications, Health summary, Health link, and Sign out.
-- Every section can be closed to save room. The app remembers which ones are closed on that device.
-- **Read about this medicine** opens a pop-out with the official DailyMed labels, loaded from [openFDA](https://open.fda.gov/apis/drug/label/) because the DailyMed web service blocks calls from other websites. Picking one shows its main parts, with links to the full DailyMed label and PDF.
-- Each medicine shows what it is used for with its ICD-10-CM code. Codes come from the record when present. Otherwise the closest code is looked up by name with the [NLM Clinical Tables ICD-10-CM API](https://clinicaltables.nlm.nih.gov/apiDoc/icd10cm/v3/doc.html) and marked with a dashed box and `*`.
-- **Add a medicine** shows a live list of matches while typing ([NLM RxTerms](https://clinicaltables.nlm.nih.gov/apiDoc/rxterms/v3/doc.html)), then strength buttons. It also takes diagnoses with ICD-10 codes, a barcode or QR scan, and a label photo.
-- Barcode scanning uses the browser `BarcodeDetector`, or the [`barcode-detector`](https://www.npmjs.com/package/barcode-detector) library (ZXing) when the browser lacks it. UPC, EAN-13, and GS1 DataMatrix codes are turned into an NDC and looked up in the [openFDA NDC directory](https://open.fda.gov/apis/drug/ndc/). If the camera is blocked, the app says so and offers a saved picture instead.
-- **Message my care team** has more reasons, including "Something else" with a box to type your own reason, and can take a photo with the camera.
+Built by [@seoulmiano](https://github.com/seoulmiano).
 
-The camera needs HTTPS (GitHub Pages is HTTPS) or `localhost`.
 
-## Publish and verify
+## 🚀 Usage
 
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
+Open the [live demo](https://seoulmiano.github.io/Medication-Reconciliation/launch.html), sign in as a sandbox patient, and the app opens your medicines and health summary.
 
-| Page | Default GitHub Pages URL |
+| Home (desktop) | Signing in (phone) |
 | --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
+| <img src="docs/screenshots/home-desktop.png" alt="Med Recon home page with patient details, next visit, and the medicines check" width="520"> | <img src="docs/screenshots/sign-in-mobile.png" alt="Med Recon sign-in screen on a phone" width="200"> |
 
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+**Read about this medicine** shows the matching DailyMed labels so the patient can check the strength and maker against their bottle:
 
-## Patient sign-in
+<img src="docs/screenshots/medicine-label-popout.png" alt="Pop-out listing the DailyMed label for lisinopril 10 MG Oral Tablet" width="640">
 
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+| Page | URL |
+| --- | --- |
+| Patient sign-in | <https://seoulmiano.github.io/Medication-Reconciliation/launch.html> |
+| App, after sign-in | <https://seoulmiano.github.io/Medication-Reconciliation/> |
+| Health check | <https://seoulmiano.github.io/Medication-Reconciliation/health.html> |
+
+
+## ⬇️ Installation
+
+Med Recon is static HTML, so there is nothing to install or build. To publish your own copy:
+
+1. Put these files, including `.nojekyll`, at the root of a GitHub repository and push them to `main`.
+2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save. ([GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site))
+3. After deployment, open `https://<owner>.github.io/<repo>/health.html` to confirm hosting works, then open `launch.html` and sign in as a patient.
+
+A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root.
+
+Requirements:
+
+- A modern browser. The camera features need HTTPS (GitHub Pages is HTTPS) or `localhost`.
+- Network access to the SMART Health IT sandbox, openFDA, NLM Clinical Tables, and the SHL demo API.
+
+
+## 💭 Feedback and Contributing
+
+Suggestions and fixes are welcome as [pull requests](https://github.com/seoulmiano/Medication-Reconciliation/pulls). This is a demo against public sandbox data, so please do not enter real patient information.
