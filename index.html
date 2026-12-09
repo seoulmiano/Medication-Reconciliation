@@ -1079,7 +1079,7 @@
     var AIFA_KINDS = { "MEDICINALE": "medicine", "PRINCIPIO ATTIVO": "ingredient" };
 
     function aifaNameSearch(terms, signal) {
-      return fetch(AIFA_API + "autocomplete?query=" + encodeURIComponent(terms) + "&nos=20", { signal: signal })
+      return fetch(AIFA_API + "autocomplete?query=" + encodeURIComponent(terms) + "&nos=10", { signal: signal }) // AIFA allows at most 10
         .then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
         .then(function (json) {
           var seen = {};
