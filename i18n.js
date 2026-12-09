@@ -35,7 +35,7 @@
     "Sign in": "Accedi",
 
     // Welcome and sign-in
-    "See your medicines. Tell your care team about changes.": "Controlla i tuoi medicinali. Comunica le modifiche al tuo team di cura.",
+    "Medication Tracking Made Easy": "Monitoraggio dei farmaci semplificato",
     "Please sign in": "Accedi, per favore",
     "Sign in to see your medicines and health record.": "Accedi per vedere i tuoi medicinali e la tua cartella sanitaria.",
     "Check the site": "Controlla il sito",

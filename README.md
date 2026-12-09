@@ -3,7 +3,7 @@
 [![Live demo](https://img.shields.io/badge/demo-GitHub%20Pages-184A45)](https://seoulmiano.github.io/Medication-Reconciliation/)
 [![SMART on FHIR](https://img.shields.io/badge/SMART%20on%20FHIR-R4-184A45)](https://hl7.org/fhir/smart-app-launch/app-launch.html)
 
-> *See your medicines. Tell your care team about changes.*
+> *Medication Tracking Made Easy*
 
 
 ## 🌟 Highlights

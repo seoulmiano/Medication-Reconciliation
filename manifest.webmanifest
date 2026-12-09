@@ -1,7 +1,7 @@
 {
   "name": "Med Recon",
   "short_name": "Med Recon",
-  "description": "See your medicines and tell your care team about changes.",
+  "description": "Medication Tracking Made Easy",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
