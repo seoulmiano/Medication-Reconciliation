@@ -952,12 +952,25 @@
       return "";
     }
 
+    // Clinical names like "24 HR metFORMIN hydrochloride 500 MG Extended Release
+    // Oral Tablet" or "amLODIPine 5 MG Oral Tablet [Norvasc]" do not match label
+    // names in openFDA. Strip counts, strengths, units and forms to get the
+    // ingredient, like "metformin hydrochloride".
     function medicationSearchName(item) {
       var name = medicationLabel(item);
       return name
-        .replace(/\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|kg|ml|mL|%|units?)\b/gi, " ")
-        .replace(/\b(oral|tablet|tablets|tab|capsule|capsules|cap|solution|suspension|injection|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment)\b/gi, " ")
-        .replace(/[(),\[\]]/g, " ").replace(/\s+/g, " ").trim() || name;
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/\bNDA\d+\b/gi, " ")
+        .replace(/\b\d+(?:\.\d+)?\s*(?:mcg|µg|mg|g|kg|ml|unt|units?|actuat|hr|meq|%)?(?:\/(?:mcg|µg|mg|g|kg|ml|unt|actuat|hr))?(?=\s|$|\/|,)/gi, " ")
+        .replace(/\b(?:mcg|µg|mg|ml|unt|units?|actuat|hr|meq)(?:\/(?:mcg|mg|ml|actuat|hr))?\b/gi, " ")
+        .replace(/\b(oral|tablet|tablets|tab|capsule|capsules|cap|solution|suspension|injection|injectable|extended.release|delayed.release|film.coated|chewable|topical|cream|ointment|metered|dose|inhaler|auto-injector|prefilled|syringe|pen|patch|transdermal|nasal|spray|powder|for|product|system|disintegrating)\b/gi, " ")
+        .replace(/[(),\[\]]/g, " ").replace(/\s+\/\s+|^\s*\/|\/\s*$/g, " / ").replace(/\s+/g, " ").replace(/^[\s\/]+|[\s\/]+$/g, "").trim().toLowerCase() || name;
+    }
+
+    // The brand in square brackets at the end of a clinical name, like [Norvasc].
+    function medicationBrand(item) {
+      var m = /\[([^\]]+)\]\s*$/.exec(medicationLabel(item));
+      return m ? m[1].trim() : "";
     }
 
     // DailyMed's own web service does not allow calls from other websites
@@ -992,8 +1005,20 @@
       var name = medicationSearchName(item);
       var key = rxcui + "|" + name.toLowerCase();
       if (!packageInsertCache[key]) {
-        var byName = function () { return openFdaLabels("(" + openFdaPhrase("openfda.generic_name", name) + "+" + openFdaPhrase("openfda.brand_name", name) + ")"); };
-        packageInsertCache[key] = (rxcui ? openFdaLabels(openFdaPhrase("openfda.rxcui", rxcui)).then(function (r) { return r.length ? r : byName(); }) : byName())
+        var nameSearch = function (text) { return openFdaLabels("(" + openFdaPhrase("openfda.generic_name", text) + "+" + openFdaPhrase("openfda.brand_name", text) + ")"); };
+        // Try the most exact search first, then looser ones, until one finds labels.
+        var tries = [];
+        if (rxcui) tries.push(function () { return openFdaLabels(openFdaPhrase("openfda.rxcui", rxcui)); });
+        var ingredients = name.split(" / ").map(function (t) { return t.trim(); }).filter(Boolean);
+        if (ingredients.length > 1) tries.push(function () { return openFdaLabels(ingredients.map(function (t) { return openFdaPhrase("openfda.generic_name", t); }).join("+AND+")); });
+        tries.push(function () { return nameSearch(ingredients[0] || name); });
+        var brand = medicationBrand(item);
+        if (brand) tries.push(function () { return nameSearch(brand); });
+        var firstWord = (ingredients[0] || name).split(" ")[0];
+        if (firstWord && firstWord.length > 3 && firstWord !== (ingredients[0] || name)) tries.push(function () { return nameSearch(firstWord); });
+        packageInsertCache[key] = tries.reduce(function (chain, next) {
+          return chain.then(function (r) { return r.length ? r : next(); });
+        }, Promise.resolve([]))
           .then(function (docs) { return docs.filter(function (d) { return d.set_id; }).map(labelSummary); })
           .catch(function (e) { delete packageInsertCache[key]; throw e; });
       }
