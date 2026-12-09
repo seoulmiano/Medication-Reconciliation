@@ -126,6 +126,23 @@
   .tools-grid > .fold { margin-bottom:0; }
   .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .summary-grid section { padding:16px; }
+  .summary-grid .results-card { grid-column:1 / -1; }
+  .results { list-style:none; padding-left:0; margin-top:10px; }
+  .results > li { border-top:1px solid var(--line); padding:10px 2px; }
+  .results > li:first-child { border-top:0; }
+  .result-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+  .result-name { font-weight:700; color:var(--ink); }
+  .result-value { font-weight:700; font-variant-numeric:tabular-nums; }
+  .result-meta { color:var(--muted); font-size:.92rem; margin-top:2px; }
+  .result-range { white-space:nowrap; }
+  .result-flag { display:inline-block; margin-left:8px; padding:0 8px; border-radius:999px; border:1px solid var(--red); background:var(--red-soft); color:var(--red); font-size:.85rem; font-weight:800; }
+  .results > li.abnormal > .result-head .result-value, .result-history li.abnormal .h-value { color:var(--red); }
+  .results details { margin-top:6px; font-size:.92rem; }
+  .results summary { cursor:pointer; color:var(--brand-dark); font-weight:600; }
+  .result-history { list-style:none; padding-left:0; margin-top:4px; }
+  .result-history li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:3px 0; border-bottom:1px dashed var(--line); }
+  .result-history .h-date { color:var(--muted); min-width:7.5em; }
+  .result-history .h-value { font-weight:600; font-variant-numeric:tabular-nums; }
   #qr { display:none; margin-top:.75rem; }
   #share-link { min-height:72px; }
 
@@ -348,7 +365,7 @@
             <section class="card"><h3>Health problems</h3><ul id="problems"></ul></section>
             <section class="card"><h3>Allergies</h3><ul id="allergies"></ul></section>
             <section class="card"><h3>Shots (vaccines)</h3><ul id="immunizations"></ul></section>
-            <section class="card"><h3>Test results</h3><ul id="results"></ul></section>
+            <section class="card results-card"><h3>Test results</h3><p class="hint">Each test shows its latest result. Results outside the range are marked in red with “High”, “Low” or “Abnormal”. A “typical range for adults” is a general guide, not your lab’s range. Ask your care team what your results mean.</p><ul id="results" class="results"></ul></section>
             <section class="card"><h3>Procedures</h3><ul id="procedures"></ul></section>
           </div>
         </div></div></div>
@@ -456,7 +473,7 @@
     // Dates and codes depend on the chosen language (ICD-10-CM in English,
     // ICD-10-IM and CIPI in Italian), so redraw them when it changes.
     document.addEventListener("i18n:change", function () {
-      if (summary) { renderNextAppointment(summary.appointments); renderCodedLists(summary); }
+      if (summary) { renderNextAppointment(summary.appointments); renderCodedLists(summary); renderResults(summary); }
       renderPickedDiagnoses();
       syncSourceOptions();
     });
@@ -596,7 +613,7 @@
         .forEach(function (text) { var s = document.createElement("span"); s.textContent = text; who.appendChild(s); });
       fillList("allergies", data.allergies, function (item, li) { li.textContent = codeText(item.code) || "Unnamed"; });
       fillList("immunizations", data.immunizations, function (item, li) { li.textContent = codeText(item.vaccineCode) || "Unnamed"; });
-      fillList("results", data.results, function (item, li) { li.textContent = resultLine(item); });
+      renderResults(data);
       renderCodedLists(data);
       renderNextAppointment(data.appointments);
     }
@@ -2108,12 +2125,291 @@
         || "Medication";
     }
 
-    function resultLine(resource) {
+    // ================= Test results =================
+    // Observations come back with the same test many times: once for each visit,
+    // and sometimes as exact copies. We group them by test (LOINC code, else name),
+    // drop exact copies (same test, same time, same value), and show the latest
+    // result of each test. Earlier results stay one tap away under "Earlier results".
+
+    // Reads Observation.code and returns a key that is the same for the same test.
+    function resultGroupKey(resource) {
+      var codings = (resource.code && resource.code.coding) || [];
+      var loincCoding = codings.filter(function (c) { return /loinc/i.test(c.system || "") && c.code; })[0];
+      if (loincCoding) return "loinc|" + loincCoding.code;
+      if (codings[0] && codings[0].code) return (codings[0].system || "") + "|" + codings[0].code;
+      return "name|" + (codeText(resource.code) || "").trim().toLowerCase();
+    }
+
+    function loincCode(codeable) {
+      var c = ((codeable && codeable.coding) || []).filter(function (x) { return /loinc/i.test(x.system || ""); })[0];
+      return c ? c.code : "";
+    }
+
+    // When the test was done: effectiveDateTime, else the start of effectivePeriod, else issued.
+    function resultWhen(resource) {
+      return resource.effectiveDateTime || resource.effectiveInstant
+        || (resource.effectivePeriod && resource.effectivePeriod.start) || resource.issued || "";
+    }
+
+    // UCUM units are written for computers ("mm[Hg]", "Cel"). Show them the way people write them.
+    function displayUnit(unit) {
+      var u = String(unit || "").trim();
+      var known = { "mm[Hg]": "mmHg", "Cel": "°C", "[degF]": "°F", "kg/m2": "kg/m²", "10*3/uL": "×10³/µL", "10*6/uL": "×10⁶/µL",
+        "10*9/L": "×10⁹/L", "10*12/L": "×10¹²/L", "mL/min/{1.73_m2}": "mL/min/1.73 m²", "ug/dL": "µg/dL", "uL": "µL", "[in_i]": "in", "[lb_av]": "lb" };
+      if (known[u]) return known[u];
+      return u.replace(/\{[^}]*\}/g, "").trim();
+    }
+
+    // Numbers in the page's language: 6.4 in English, 6,4 in Italian.
+    function num(n) {
+      return typeof n === "number" ? n.toLocaleString(I18N.locale(), { maximumFractionDigits: 6, useGrouping: false }) : String(n);
+    }
+
+    function quantityText(q) {
+      if (!q || q.value == null) return "";
+      var unit = displayUnit(q.unit || q.code);
+      return (q.comparator || "") + num(q.value) + (unit ? (unit === "%" ? "" : " ") + unit : "");
+    }
+
+    // The value of one Observation (or one of its components) as text.
+    function valueText(v) {
+      if (v.valueQuantity) return quantityText(v.valueQuantity);
+      if (v.valueCodeableConcept) return codeText(v.valueCodeableConcept);
+      if (v.valueString != null) return String(v.valueString);
+      if (v.valueInteger != null) return String(v.valueInteger);
+      if (typeof v.valueBoolean === "boolean") return v.valueBoolean ? "Yes" : "No";
+      if (v.valueRange) return [quantityText(v.valueRange.low), quantityText(v.valueRange.high)].filter(Boolean).join(" – ");
+      return "";
+    }
+
+    // General adult ranges, used only when the record has no referenceRange of its own,
+    // the patient is an adult, and the unit matches. They are labelled "typical range for adults".
+    // [low, high, accepted units]; null means no limit on that side. "below" means the high is "less than".
+    var TYPICAL_RANGES = {
+      "2093-3":  { high: 200, below: true, units: ["mg/dl"] },                 // Total cholesterol
+      "2085-9":  { low: 40, units: ["mg/dl"] },                                // HDL
+      "18262-6": { high: 100, below: true, units: ["mg/dl"] },                 // LDL (direct)
+      "13457-7": { high: 100, below: true, units: ["mg/dl"] },                 // LDL (calculated)
+      "2571-8":  { high: 150, below: true, units: ["mg/dl"] },                 // Triglycerides
+      "4548-4":  { low: 4.0, high: 5.6, units: ["%"] },                        // Hemoglobin A1c
+      "2339-0":  { low: 70, high: 99, units: ["mg/dl"] },                      // Glucose
+      "2345-7":  { low: 70, high: 99, units: ["mg/dl"] },                      // Glucose (serum)
+      "2160-0":  { low: 0.6, high: 1.3, units: ["mg/dl"] },                    // Creatinine
+      "38483-4": { low: 0.6, high: 1.3, units: ["mg/dl"] },                    // Creatinine (blood)
+      "6299-2":  { low: 7, high: 20, units: ["mg/dl"] },                       // Urea nitrogen (blood)
+      "3094-0":  { low: 7, high: 20, units: ["mg/dl"] },                       // Urea nitrogen (serum)
+      "2951-2":  { low: 135, high: 145, units: ["mmol/l", "meq/l"] },          // Sodium
+      "2947-0":  { low: 135, high: 145, units: ["mmol/l", "meq/l"] },          // Sodium (blood)
+      "2823-3":  { low: 3.5, high: 5.1, units: ["mmol/l", "meq/l"] },          // Potassium
+      "6298-4":  { low: 3.5, high: 5.1, units: ["mmol/l", "meq/l"] },          // Potassium (blood)
+      "2075-0":  { low: 98, high: 107, units: ["mmol/l", "meq/l"] },           // Chloride
+      "2069-3":  { low: 98, high: 107, units: ["mmol/l", "meq/l"] },           // Chloride (blood)
+      "2028-9":  { low: 22, high: 29, units: ["mmol/l", "meq/l"] },            // Carbon dioxide
+      "20565-8": { low: 22, high: 29, units: ["mmol/l", "meq/l"] },            // Carbon dioxide (blood)
+      "17861-6": { low: 8.5, high: 10.2, units: ["mg/dl"] },                   // Calcium
+      "49765-1": { low: 8.5, high: 10.2, units: ["mg/dl"] },                   // Calcium (blood)
+      "33914-3": { low: 60, units: ["ml/min/{1.73_m2}", "ml/min/1.73m2"] },    // eGFR
+      "14959-1": { high: 30, below: true, units: ["mg/g"] },                   // Microalbumin/creatinine
+      "718-7":   { male: [13.5, 17.5], female: [12.0, 15.5], units: ["g/dl"] }, // Hemoglobin
+      "4544-3":  { male: [41, 53], female: [36, 46], units: ["%"] },           // Hematocrit
+      "6690-2":  { low: 4.5, high: 11.0, units: ["10*3/ul"] },                 // White blood cells
+      "777-3":   { low: 150, high: 450, units: ["10*3/ul"] },                  // Platelets
+      "8480-6":  { low: 90, high: 129, units: ["mm[hg]"] },                    // Systolic blood pressure
+      "8462-4":  { low: 60, high: 79, units: ["mm[hg]"] },                     // Diastolic blood pressure
+      "8867-4":  { low: 60, high: 100, units: ["/min"] },                      // Heart rate
+      "9279-1":  { low: 12, high: 20, units: ["/min"] },                       // Breathing rate
+      "39156-5": { low: 18.5, high: 24.9, units: ["kg/m2"] },                  // Body mass index
+      "8310-5":  { low: 36.1, high: 37.2, units: ["cel"] },                    // Body temperature
+      "2708-6":  { low: 95, high: 100, units: ["%"] },                         // Oxygen saturation
+      "59408-5": { low: 95, high: 100, units: ["%"] }                          // Oxygen saturation (pulse oximetry)
+    };
+
+    function patientIsAdult(patient) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec((patient && patient.birthDate) || "");
+      if (!m) return false;
+      var eighteen = new Date(+m[1] + 18, +m[2] - 1, +m[3]);
+      return eighteen <= new Date();
+    }
+
+    // The range for one value. Reads Observation.referenceRange first (the lab's own range).
+    // Returns { low, high, below, text, typical } or null.
+    function rangeFor(part, patient) {
+      var rr = (part.referenceRange || [])[0];
+      if (rr && (rr.low || rr.high || rr.text)) {
+        return {
+          low: rr.low && rr.low.value != null ? rr.low.value : null,
+          high: rr.high && rr.high.value != null ? rr.high.value : null,
+          unit: displayUnit((rr.low && (rr.low.unit || rr.low.code)) || (rr.high && (rr.high.unit || rr.high.code)) || (part.valueQuantity && part.valueQuantity.unit)),
+          text: rr.text || "", typical: false
+        };
+      }
+      var q = part.valueQuantity, entry = TYPICAL_RANGES[loincCode(part.code)];
+      if (!q || !entry || !patientIsAdult(patient)) return null;
+      var unit = String(q.code || q.unit || "").replace(/\s/g, "").toLowerCase();
+      if (entry.units.indexOf(unit) === -1) return null;
+      var low = entry.low != null ? entry.low : null, high = entry.high != null ? entry.high : null;
+      if (entry.male || entry.female) {
+        var pair = entry[patient && patient.gender];
+        if (!pair) return null; // depends on sex, and the record does not say
+        low = pair[0]; high = pair[1];
+      }
+      return { low: low, high: high, below: !!entry.below, unit: displayUnit(q.unit || q.code), text: "", typical: true };
+    }
+
+    function rangeText(range) {
+      if (!range) return "";
+      var unit = range.unit ? (range.unit === "%" ? "" : " ") + range.unit : "";
+      if (range.low != null && range.high != null) return num(range.low) + "–" + num(range.high) + unit;
+      if (range.low != null) return "≥ " + num(range.low) + unit;
+      if (range.high != null) return (range.below ? "< " : "≤ ") + num(range.high) + unit;
+      return range.text;
+    }
+
+    // Observation.interpretation codes (HL7 v3 ObservationInterpretation) -> our flag.
+    function interpretationFlag(part) {
+      var codes = [];
+      (part.interpretation || []).forEach(function (cc) { (cc.coding || []).forEach(function (c) { codes.push(String(c.code || "").toUpperCase()); }); });
+      for (var i = 0; i < codes.length; i++) {
+        if (["H", "HH", "HU", ">"].indexOf(codes[i]) !== -1) return "High";
+        if (["L", "LL", "LU", "<"].indexOf(codes[i]) !== -1) return "Low";
+        if (["A", "AA", "POS", "DET", "R", "W", "CAR"].indexOf(codes[i]) !== -1) return "Abnormal";
+      }
+      for (var j = 0; j < codes.length; j++) if (["N", "NEG", "ND", "S"].indexOf(codes[j]) !== -1) return "normal";
+      return "";
+    }
+
+    // "High", "Low", "Abnormal" or "" for one value. The record's own interpretation wins;
+    // otherwise we compare the number with the range.
+    function flagFor(part, range) {
+      var given = interpretationFlag(part);
+      if (given) return given === "normal" ? "" : given;
+      var q = part.valueQuantity;
+      if (!q || typeof q.value !== "number" || !range) return "";
+      if (range.low != null && q.value < range.low) return "Low";
+      if (range.high != null && (range.below ? q.value >= range.high : q.value > range.high)) return "High";
+      return "";
+    }
+
+    // One Observation -> { name, when, value, range, flag }. Blood pressure and other
+    // panels keep their numbers in Observation.component; we read those too.
+    function describeResult(resource, patient) {
       var name = codeText(resource.code) || "Result";
-      var quantity = resource.valueQuantity;
-      if (quantity && quantity.value != null) return name + ": " + quantity.value + (quantity.unit ? " " + quantity.unit : "");
-      if (resource.valueString) return name + ": " + resource.valueString;
-      return name;
+      var parts = (resource.component || []).filter(function (c) { return valueText(c); });
+      var value = valueText(resource), range = null, flag = "", rangeLabel = "";
+      if (!value && parts.length) {
+        var described = parts.map(function (c) { var r = rangeFor(c, patient); return { c: c, r: r, f: flagFor(c, r) }; });
+        var sys = described.filter(function (d) { return loincCode(d.c.code) === "8480-6"; })[0];
+        var dia = described.filter(function (d) { return loincCode(d.c.code) === "8462-4"; })[0];
+        if (sys && dia && sys.c.valueQuantity && dia.c.valueQuantity) {
+          value = num(sys.c.valueQuantity.value) + "/" + num(dia.c.valueQuantity.value) + " " + displayUnit(sys.c.valueQuantity.unit || sys.c.valueQuantity.code);
+          if (sys.r && dia.r && [sys.r.low, sys.r.high, dia.r.low, dia.r.high].every(function (n) { return n != null; })) {
+            rangeLabel = sys.r.low + "–" + sys.r.high + "/" + dia.r.low + "–" + dia.r.high + " " + (sys.r.unit || "");
+            range = sys.r;
+          }
+        } else {
+          value = described.map(function (d) { return codeText(d.c.code) + ": " + valueText(d.c); }).join("; ");
+        }
+        var flags = described.map(function (d) { return d.f; }).filter(Boolean);
+        flag = flags.indexOf("High") !== -1 ? "High" : flags.indexOf("Low") !== -1 ? "Low" : flags.length ? "Abnormal" : "";
+        var own = interpretationFlag(resource);
+        if (own) flag = own === "normal" ? flag : own;
+      } else {
+        range = rangeFor(resource, patient);
+        rangeLabel = rangeText(range);
+        flag = flagFor(resource, range);
+      }
+      return { name: name, when: resultWhen(resource), value: value || "Not recorded", rangeLabel: rangeLabel, typical: !!(range && range.typical), flag: flag };
+    }
+
+    // Groups data.results by test, drops exact copies, newest first inside each group.
+    function groupResults(resources, patient) {
+      var groups = {}, order = [], seen = {};
+      resources.forEach(function (resource) {
+        if (!resource || resource.status === "entered-in-error" || resource.status === "cancelled") return;
+        var key = resultGroupKey(resource);
+        var d = describeResult(resource, patient);
+        var exact = key + "|" + d.when + "|" + d.value;
+        if (seen[exact]) return;
+        seen[exact] = true;
+        if (!groups[key]) { groups[key] = []; order.push(key); }
+        groups[key].push(d);
+      });
+      return order.map(function (key) {
+        return groups[key].sort(function (a, b) { return String(b.when).localeCompare(String(a.when)); });
+      }).sort(function (a, b) {
+        // Out-of-range results first, then by name.
+        var fa = a[0].flag ? 0 : 1, fb = b[0].flag ? 0 : 1;
+        return fa - fb || a[0].name.localeCompare(b[0].name);
+      });
+    }
+
+    function flagBadge(flag) {
+      var b = document.createElement("span");
+      b.className = "result-flag";
+      b.textContent = flag;
+      return b;
+    }
+
+    // Draws the "Test results" card: latest value per test with date, range and a red flag
+    // when it is out of range. Redrawn when the language changes, for the dates.
+    function renderResults(data) {
+      var list = document.getElementById("results");
+      list.textContent = "";
+      var groups = groupResults(data.results || [], data.patient);
+      if (!groups.length) {
+        var empty = document.createElement("li");
+        empty.textContent = "None recorded";
+        list.appendChild(empty);
+        return;
+      }
+      groups.forEach(function (history) {
+        var latest = history[0];
+        var li = document.createElement("li");
+        if (latest.flag) li.classList.add("abnormal");
+
+        var head = document.createElement("div"); head.className = "result-head";
+        var name = document.createElement("span"); name.className = "result-name"; name.textContent = latest.name;
+        var valueWrap = document.createElement("span");
+        var value = document.createElement("span"); value.className = "result-value"; value.textContent = latest.value;
+        valueWrap.appendChild(value);
+        if (latest.flag) valueWrap.appendChild(flagBadge(latest.flag));
+        head.appendChild(name); head.appendChild(valueWrap);
+        li.appendChild(head);
+
+        var meta = document.createElement("div"); meta.className = "result-meta";
+        var date = document.createElement("span");
+        date.textContent = latest.when ? formatDay(latest.when) : "Date not recorded";
+        meta.appendChild(date);
+        if (latest.rangeLabel) {
+          meta.appendChild(document.createTextNode(" · "));
+          var label = document.createElement("span"); label.textContent = latest.typical ? "Typical range for adults:" : "Reference range:";
+          meta.appendChild(label);
+          meta.appendChild(document.createTextNode(" "));
+          var rangeValue = document.createElement("span"); rangeValue.className = "result-range"; rangeValue.textContent = latest.rangeLabel;
+          meta.appendChild(rangeValue);
+        }
+        li.appendChild(meta);
+
+        if (history.length > 1) {
+          var details = document.createElement("details");
+          var summaryEl = document.createElement("summary");
+          summaryEl.textContent = "Earlier results (" + (history.length - 1) + ")";
+          details.appendChild(summaryEl);
+          var ul = document.createElement("ul"); ul.className = "result-history";
+          history.slice(1).forEach(function (h) {
+            var row = document.createElement("li");
+            if (h.flag) row.classList.add("abnormal");
+            var d = document.createElement("span"); d.className = "h-date"; d.textContent = h.when ? formatDay(h.when) : "Date not recorded";
+            var v = document.createElement("span"); v.className = "h-value"; v.textContent = h.value;
+            row.appendChild(d); row.appendChild(v);
+            if (h.flag) row.appendChild(flagBadge(h.flag));
+            ul.appendChild(row);
+          });
+          details.appendChild(ul);
+          li.appendChild(details);
+        }
+        list.appendChild(li);
+      });
     }
 
     function formatName(patient) {

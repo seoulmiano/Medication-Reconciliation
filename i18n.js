@@ -238,6 +238,16 @@
     "None recorded": "Nessun dato registrato",
     "Unnamed": "Senza nome",
     "Result": "Risultato",
+    "Each test shows its latest result. Results outside the range are marked in red with “High”, “Low” or “Abnormal”. A “typical range for adults” is a general guide, not your lab’s range. Ask your care team what your results mean.": "Per ogni esame è mostrato il risultato più recente. I risultati fuori dall’intervallo sono segnati in rosso con “Alto”, “Basso” o “Anomalo”. Un “intervallo tipico per adulti” è un’indicazione generale, non l’intervallo del tuo laboratorio. Chiedi al tuo team di cura cosa significano i tuoi risultati.",
+    "High": "Alto",
+    "Low": "Basso",
+    "Abnormal": "Anomalo",
+    "Reference range:": "Valori di riferimento:",
+    "Typical range for adults:": "Intervallo tipico per adulti:",
+    "Date not recorded": "Data non registrata",
+    "Not recorded": "Non registrato",
+    "Yes": "Sì",
+    "No": "No",
 
     // Health link
     "Make a safe link to share your health summary. A doctor can scan the code.": "Crea un link sicuro per condividere il tuo riepilogo salute. Un medico può scansionare il codice.",
@@ -295,6 +305,7 @@
   // $1, $2 in the Italian are the parts the pattern captured.
   var IT_PATTERNS = [
     [/^Born (.+)$/, "Nato/a il $1"],
+    [/^Earlier results \((\d+)\)$/, "Risultati precedenti ($1)"],
     [/^(\d+) years old$/, "$1 anni"],
     [/^You added this( · .*)?$/, "Aggiunto da te$1"],
     [/^From your doctor( · .*)?$/, "Dal tuo medico$1"],
