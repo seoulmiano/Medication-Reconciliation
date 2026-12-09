@@ -889,11 +889,12 @@
         var remaining = document.createElement("p"); remaining.className = "refill-count";
         remaining.textContent = typeof repeats !== "number" ? "Refills: not recorded" : !dispenseReadAvailable ? "Refills: not available" : "Refills left: about " + Math.max(0, repeats - refillsUsed);
         card.appendChild(remaining);
+      }
+      if (group === "active") {
+        // Every medicine under "Taking now" can ask for a refill, including ones the patient added.
         var button = document.createElement("button"); button.type = "button"; button.className = "btn small"; button.textContent = "Ask for a refill";
         button.addEventListener("click", function () { submitRefillRequest(item, button); });
         actions.appendChild(button);
-      }
-      if (group === "active") {
         var stop = document.createElement("button"); stop.type = "button"; stop.className = "btn secondary small"; stop.textContent = "I stopped taking";
         stop.addEventListener("click", function () { openStopDialog(entry); });
         actions.appendChild(stop);
