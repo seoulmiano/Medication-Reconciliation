@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://api.fda.gov" crossorigin>
   <!-- Language switch (English / Italiano). Loads first so text is translated before it shows. -->
   <script src="i18n.js"></script>
+  <script src="italian-codes.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
   :root {
@@ -344,6 +345,7 @@
             <section class="card"><h3>Allergies</h3><ul id="allergies"></ul></section>
             <section class="card"><h3>Shots (vaccines)</h3><ul id="immunizations"></ul></section>
             <section class="card"><h3>Test results</h3><ul id="results"></ul></section>
+            <section class="card"><h3>Procedures</h3><ul id="procedures"></ul></section>
           </div>
         </div></div></div>
       </section>
@@ -362,7 +364,7 @@
     <p id="error" class="error" hidden role="alert"></p>
   </main>
 
-  <footer class="footer"><div class="footer-inner"><span>Patient-facing SMART on FHIR demo</span><span>Medicine labels: DailyMed and openFDA. Italian medicines: AIFA. Codes: NLM Clinical Tables.</span><div class="footnotes"><p>Developed by Lawrence Solmiano, MHA</p><p><strong>Disclaimer:</strong> <span>For training, simulation and educational purposes only.</span></p><p>The patient profiles and health data displayed are artificially generated for demonstration purposes only and do not reflect real patient records or guaranteed clinical performance.</p></div></div></footer>
+  <footer class="footer"><div class="footer-inner"><span>Patient-facing SMART on FHIR demo</span><span>Medicine labels: DailyMed and openFDA. Italian medicines: AIFA. Codes: NLM Clinical Tables.</span><span>Italian codes: ICD-10-IM and CIPI v. 2025 (Delta 1.0), Ministero della Salute. CC BY-NC-ND 4.0.</span><div class="footnotes"><p>Developed by Lawrence Solmiano, MHA</p><p><strong>Disclaimer:</strong> <span>For training, simulation and educational purposes only.</span></p><p>The patient profiles and health data displayed are artificially generated for demonstration purposes only and do not reflect real patient records or guaranteed clinical performance.</p></div></div></footer>
 
   <!-- Pop-out: medicine label from DailyMed -->
   <dialog id="label-dialog" class="pop" aria-labelledby="label-title">
@@ -418,10 +420,20 @@
       location.href = "./";
     });
 
-    // Dates are written in the chosen language, so redraw them when it changes.
+    // Dates and codes depend on the chosen language (ICD-10-CM in English,
+    // ICD-10-IM and CIPI in Italian), so redraw them when it changes.
     document.addEventListener("i18n:change", function () {
-      if (summary) renderNextAppointment(summary.appointments);
+      if (summary) { renderNextAppointment(summary.appointments); renderCodedLists(summary); }
+      renderPickedDiagnoses();
     });
+
+    // The parts of the page that show diagnosis or procedure codes.
+    function renderCodedLists(data) {
+      fillList("problems", data.problems, function (item, li) { li.appendChild(diagnosisChip(item.code, true)); });
+      fillList("procedures", data.procedures || [], function (item, li) { li.appendChild(procedureChip(item.code)); });
+      renderDiagnosisList(data.problems);
+      renderMedicationBoard(data);
+    }
 
     document.getElementById("share").addEventListener("click", function () {
       createHealthLink(summary).catch(function (error) {
@@ -502,12 +514,13 @@
         search(client, "Observation", id),
         search(client, "MedicationStatement", id),
         search(client, "MedicationDispense", id),
-        search(client, "Appointment", id)
+        search(client, "Appointment", id),
+        search(client, "Procedure", id)
       ]).then(function (rows) {
         summary = {
           patient: rows[0], problems: rows[1], allergies: rows[2], medications: rows[3],
           immunizations: rows[4], results: rows[5], medicationStatements: rows[6],
-          medicationDispenses: rows[7], appointments: rows[8]
+          medicationDispenses: rows[7], appointments: rows[8], procedures: rows[9]
         };
         return summary;
       });
@@ -535,12 +548,10 @@
       who.textContent = "";
       [formatName(patient), patient.gender || "Gender not recorded", patient.birthDate ? "Born " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
         .forEach(function (text) { var s = document.createElement("span"); s.textContent = text; who.appendChild(s); });
-      fillList("problems", data.problems, function (item, li) { li.appendChild(diagnosisChip(item.code, true)); });
       fillList("allergies", data.allergies, function (item, li) { li.textContent = codeText(item.code) || "Unnamed"; });
       fillList("immunizations", data.immunizations, function (item, li) { li.textContent = codeText(item.vaccineCode) || "Unnamed"; });
       fillList("results", data.results, function (item, li) { li.textContent = resultLine(item); });
-      renderDiagnosisList(data.problems);
-      renderMedicationBoard(data);
+      renderCodedLists(data);
       renderNextAppointment(data.appointments);
     }
 
@@ -561,15 +572,19 @@
     }
 
     // ================= Diagnoses and ICD-10 codes =================
-    // If a record already carries an ICD-10-CM code we show it as-is. Sandbox
-    // records are usually SNOMED, so we look up the closest ICD-10-CM code by
-    // name with the NLM Clinical Tables API and mark it as "matched by name".
+    // English: if a record already carries an ICD-10-CM code we show it as-is.
+    // Sandbox records are usually SNOMED, so we look up the closest ICD-10-CM
+    // code by name with the NLM Clinical Tables API and mark it as "matched by name".
+    // Italian: diagnoses use ICD-10-IM and procedures use CIPI, the Italian
+    // classifications of the Ministero della Salute (see italian-codes.js).
     var icdLookupCache = {};
+    function italian() { return window.I18N && I18N.lang === "it" && !!window.ItalianCodes; }
 
     function icdFromCodeable(codeable) {
       var codings = (codeable && codeable.coding) || [];
       for (var i = 0; i < codings.length; i++) {
         var system = String(codings[i].system || "").toLowerCase();
+        if (/icd-?10-?im/.test(system)) continue; // Italian code, shown only in Italian
         if (system.indexOf("icd-10") !== -1 || system.indexOf("icd10") !== -1) {
           return { code: codings[i].code, name: codings[i].display || codeable.text || "" };
         }
@@ -585,6 +600,25 @@
       var url = "https://clinicaltables.nlm.nih.gov/api/icd10cm/v3/search?sf=code,name&df=code,name&maxList=" + (max || 8) + "&terms=" + encodeURIComponent(terms);
       return fetch(url).then(function (r) { if (!r.ok) throw new Error("ICD lookup failed"); return r.json(); })
         .then(function (json) { return (json[3] || []).map(function (row) { return { code: row[0], name: row[1] }; }); });
+    }
+
+    // The diagnosis box. Italian: our Italian ICD-10-IM titles first, then the
+    // English ICD-10-CM matches turned into ICD-10-IM (marked with * when only the category is known).
+    function diagnosisSearch(q) {
+      if (!italian()) return icdSearch(q, 8);
+      var local = ItalianCodes.searchDiagnoses(q, 8).map(function (r) { return { code: r.code, name: r.name, system: "icd10im" }; });
+      return icdSearch(q, 8).catch(function () { return []; }).then(function (rows) {
+        var seen = {}; local.forEach(function (r) { seen[r.code] = true; });
+        rows.forEach(function (row) {
+          var m = ItalianCodes.fromIcd10cm(row.code);
+          if (!m) return;
+          var code = m.how === "category" ? m.code + "*" : m.code;
+          if (seen[code]) return;
+          seen[code] = true;
+          local.push({ code: code, name: m.how === "category" ? row.name : m.title, system: "icd10im" });
+        });
+        return local.slice(0, 8);
+      });
     }
 
     function lookupIcdByName(name) {
@@ -606,24 +640,75 @@
       wrap.appendChild(label);
       var code = document.createElement("span");
       code.className = "code";
+      code.setAttribute("translate", "no");
+      if (italian()) fillItalianDiagnosisCode(code, codeable, name);
+      else fillDiagnosisCode(code, codeable, name);
+      wrap.appendChild(code);
+      return wrap;
+    }
+
+    function markGuess(code, text, title, srText) {
+      code.textContent = text;
+      code.title = title;
+      var star = document.createElement("span"); star.className = "sr-only"; star.textContent = srText;
+      code.appendChild(star);
+    }
+
+    function fillDiagnosisCode(code, codeable, name) {
       var direct = icdFromCodeable(codeable);
       if (direct) {
         code.textContent = "ICD-10 " + direct.code;
         code.title = direct.name || name;
-      } else {
-        code.textContent = "…";
-        code.classList.add("guess");
-        lookupIcdByName(name).then(function (hit) {
-          if (hit) {
-            code.textContent = "ICD-10 " + hit.code + "*";
-            code.title = "Matched by name: " + hit.name + ". Ask your care team to confirm.";
-            var star = document.createElement("span"); star.className = "sr-only"; star.textContent = " (matched by name)";
-            code.appendChild(star);
-          } else {
-            code.textContent = "No ICD-10 code";
-          }
-        });
+        return;
       }
+      code.textContent = "…";
+      code.classList.add("guess");
+      lookupIcdByName(name).then(function (hit) {
+        if (hit) markGuess(code, "ICD-10 " + hit.code + "*", "Matched by name: " + hit.name + ". Ask your care team to confirm.", " (matched by name)");
+        else code.textContent = "No ICD-10 code";
+      });
+    }
+
+    // Italian: ICD-10-IM from the record (SNOMED or ICD-10 code) when we can, otherwise
+    // the ICD-10-CM name match turned into its ICD-10-IM category.
+    function fillItalianDiagnosisCode(code, codeable, name) {
+      var found = ItalianCodes.diagnosis(codeable);
+      if (found && found.how !== "category") {
+        code.textContent = "ICD-10-IM " + found.code;
+        code.title = found.title || name;
+        return;
+      }
+      code.classList.add("guess");
+      if (found) { // only the 3-character category of the record's ICD-10-CM code
+        markGuess(code, "ICD-10-IM " + found.code + "*", "Categoria ICD-10-IM " + found.code + ", dal codice ICD-10-CM del record. Chiedi conferma al tuo team di cura.", " (solo la categoria)");
+        return;
+      }
+      code.textContent = "…";
+      lookupIcdByName(name).then(function (hit) {
+        var mapped = hit && ItalianCodes.fromIcd10cm(hit.code);
+        if (mapped) showItalianGuess(code, mapped);
+        else code.textContent = "Nessun codice ICD-10-IM";
+      });
+    }
+
+    function showItalianGuess(code, found) {
+      var what = found.how === "category" ? "Categoria ICD-10-IM " + found.code : found.code + " " + found.title;
+      markGuess(code, "ICD-10-IM " + found.code + "*", what + ", trovata in base al nome. Chiedi conferma al tuo team di cura.", " (trovato in base al nome)");
+    }
+
+    // A procedure with its CIPI code. The Italian version shows CIPI; the English one shows the name only.
+    function procedureChip(codeable) {
+      var wrap = document.createElement("span");
+      var label = document.createElement("span");
+      label.textContent = (cleanConditionName(codeText(codeable)) || "Procedure") + " ";
+      wrap.appendChild(label);
+      if (!italian()) return wrap;
+      var code = document.createElement("span");
+      code.className = "code";
+      code.setAttribute("translate", "no");
+      var found = ItalianCodes.procedure(codeable);
+      if (found) { code.textContent = "CIPI " + found.code; code.title = found.title; }
+      else { code.classList.add("guess"); code.textContent = "Nessun codice CIPI"; code.title = "Esami di laboratorio, visite e screening non hanno un codice CIPI."; }
       wrap.appendChild(code);
       return wrap;
     }
@@ -640,7 +725,10 @@
       });
       if (!active.length) { var li = document.createElement("li"); li.className = "muted"; li.textContent = "No current health problems recorded."; list.appendChild(li); return; }
       active.forEach(function (c) { var li = document.createElement("li"); li.appendChild(diagnosisChip(c.code)); list.appendChild(li); });
-      if (active.some(function (c) { return !icdFromCodeable(c.code); })) {
+      var guessed = italian()
+        ? active.some(function (c) { var f = ItalianCodes.diagnosis(c.code); return !f || f.how === "category"; })
+        : active.some(function (c) { return !icdFromCodeable(c.code); });
+      if (guessed) {
         var note = document.createElement("li"); note.className = "hint"; note.style.flexBasis = "100%";
         note.textContent = "* Codes with a dashed box were matched by name. Ask your care team to confirm them.";
         list.appendChild(note);
@@ -1008,7 +1096,7 @@
           var li = el("li"); li.id = input.id + "-opt-" + i; li.setAttribute("role", "option");
           if (kind === "icd") {
             li.appendChild(el("span", "s-name", r.name));
-            li.appendChild(el("span", "s-sub", "ICD-10 code " + r.code));
+            li.appendChild(el("span", "s-sub", (r.system === "icd10im" ? "Codice ICD-10-IM " : "ICD-10 code ") + r.code));
           } else {
             li.appendChild(el("span", "s-name", r.name));
             li.appendChild(el("span", "s-sub", plainForm(r.form)));
@@ -1032,7 +1120,7 @@
         var r = items[i]; if (!r) return;
         close();
         if (kind === "icd") {
-          addDiagnosis({ code: r.code, name: r.name });
+          addDiagnosis({ code: r.code, name: r.name, system: r.system });
           input.value = "";
         } else if (kind === "med") {
           input.value = r.name;
@@ -1052,7 +1140,7 @@
           if (controller) controller.abort();
           controller = new AbortController();
           note("Looking…");
-          var request = kind === "icd" ? icdSearch(q, 8) : medSearch(q, controller.signal);
+          var request = kind === "icd" ? diagnosisSearch(q) : medSearch(q, controller.signal);
           request.then(render).catch(function (e) { if (e.name !== "AbortError") note("Could not look that up right now. You can still type it."); });
         }, 180);
       });
@@ -1109,7 +1197,10 @@
       selectedDiagnoses.forEach(function (dx, i) {
         var li = el("li", "chip");
         li.appendChild(el("span", "", dx.name || dx.text));
-        li.appendChild(el("span", "code" + (dx.code ? "" : " guess"), dx.code ? "ICD-10 " + dx.code : "No code"));
+        var codeLabel = dx.code ? (dx.system === "icd10im" ? "ICD-10-IM " : "ICD-10 ") + dx.code : "No code";
+        var chipCode = el("span", "code" + (dx.code && !/\*$/.test(dx.code) ? "" : " guess"), codeLabel);
+        if (dx.code) chipCode.setAttribute("translate", "no");
+        li.appendChild(chipCode);
         var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + (dx.name || dx.text));
         x.addEventListener("click", function () { selectedDiagnoses.splice(i, 1); renderPickedDiagnoses(); });
         li.appendChild(x);
@@ -1568,6 +1659,10 @@
       };
       if (selectedDiagnoses.length) {
         resource.reasonCode = selectedDiagnoses.map(function (dx) {
+          if (dx.code && dx.system === "icd10im") {
+            var imCode = dx.code.replace(/\*$/, "");
+            return { coding:[{ system:ItalianCodes.ICD10IM_SYSTEM, code:imCode, display:ItalianCodes.icd10imTitle(imCode) || dx.name }], text:dx.name };
+          }
           return dx.code ? { coding:[{ system:ICD10_SYSTEM, code:dx.code, display:dx.name }], text:dx.name } : { text:dx.text };
         });
       }
