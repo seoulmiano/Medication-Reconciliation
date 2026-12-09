@@ -279,7 +279,7 @@
                 <ul id="med-name-list" class="suggest hidden" role="listbox" aria-label="Medicine matches"></ul>
                 <div id="med-strengths" class="hidden"><span class="field-label">How strong is it? (tap one)</span><div class="strengths"></div></div>
               </div>
-              <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="over-the-counter">From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
+              <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="parafarmacia" lang="it" hidden disabled>Parafarmacia</option><option value="over-the-counter" selected>From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
               <div class="field"><label for="med-dose">How do you take it?</label><input id="med-dose" name="dose" maxlength="300" placeholder="Like “1 pill in the morning”"></div>
               <div class="field" data-suggest="icd">
                 <label for="med-dx">What is it for? (diagnosis)</label>
@@ -425,7 +425,20 @@
     document.addEventListener("i18n:change", function () {
       if (summary) { renderNextAppointment(summary.appointments); renderCodedLists(summary); }
       renderPickedDiagnoses();
+      syncSourceOptions();
     });
+
+    // "Where did you get it?": Italy has a third place, the parafarmacia, which
+    // sells only medicines that need no prescription. It shows only in Italian.
+    function syncSourceOptions() {
+      var select = document.getElementById("med-source");
+      var para = select && select.querySelector('option[value="parafarmacia"]');
+      if (!para) return;
+      var it = !!(window.I18N && I18N.lang === "it");
+      para.hidden = !it; para.disabled = !it;
+      if (!it && select.value === "parafarmacia") select.value = "over-the-counter";
+    }
+    syncSourceOptions();
 
     // The parts of the page that show diagnosis or procedure codes.
     function renderCodedLists(data) {
@@ -1054,6 +1067,7 @@
     }
 
     function medSearch(terms, signal) {
+      if (italian()) return aifaNameSearch(terms, signal);
       var url = "https://clinicaltables.nlm.nih.gov/api/rxterms/v3/search?ef=STRENGTHS_AND_FORMS,RXCUIS&maxList=10&terms=" + encodeURIComponent(terms);
       return fetch(url, { signal: signal }).then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
         .then(function (json) {
@@ -1071,7 +1085,93 @@
         });
     }
 
-    var selectedMed = null;     // { name, rxcui, ndc, display } or, for an Italian pack, { name, display, aic, atc }
+    // ---------- Italian mode: medicine names from AIFA ----------
+    // The same services medicinali.aifa.gov.it uses: "autocomplete" gives names as
+    // you type, and "formadosaggio/ricerca" gives each strength and form of a medicine.
+    var AIFA_API = "https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/";
+    var AIFA_KINDS = { "MEDICINALE": "medicine", "PRINCIPIO ATTIVO": "ingredient" };
+
+    function aifaNameSearch(terms, signal) {
+      return fetch(AIFA_API + "autocomplete?query=" + encodeURIComponent(terms) + "&nos=10", { signal: signal }) // AIFA allows at most 10
+        .then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
+        .then(function (json) {
+          var seen = {};
+          return (json.data || []).map(function (row) {
+            var m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(String(row));
+            var kind = m && AIFA_KINDS[m[2].toUpperCase()];
+            if (!kind) return null; // skips ATC groups and companies
+            var name = titleCase(m[1].toLowerCase());
+            if (seen[name.toLowerCase()]) return null;
+            seen[name.toLowerCase()] = true;
+            return { name: name, aifaName: m[1], aifaKind: kind, form: "", strengths: [], rxcuis: [] };
+          }).filter(Boolean).slice(0, 10);
+        });
+    }
+
+    // Every strength and form of one AIFA medicine (the search is paged 10 at a time; we read up to 5 pages).
+    function aifaForms(aifaName) {
+      function page(n) {
+        return fetch(AIFA_API + "formadosaggio/ricerca?query=" + encodeURIComponent(aifaName) + "&page=" + n + "&spellingCorrection=false")
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (json) { return (json && json.data) || { content: [], totalPages: 0 }; });
+      }
+      return page(0).then(function (first) {
+        var more = [];
+        for (var n = 1; n < Math.min(first.totalPages || 1, 5); n++) more.push(page(n));
+        return Promise.all(more).then(function (rest) {
+          var all = (first.content || []);
+          rest.forEach(function (d) { all = all.concat(d.content || []); });
+          var want = aifaName.toUpperCase();
+          return all.filter(function (f) {
+            return f.medicinale && String(f.medicinale.denominazioneMedicinale || "").toUpperCase() === want && !Number(f.revocato);
+          });
+        });
+      }).catch(function () { return []; });
+    }
+
+    // "500 mg COMPRESSA ORODISPERSIBILE" -> "500 mg compressa orodispersibile"
+    function aifaFormLabel(f) {
+      return String(f.descrizioneFormaDosaggio || f.formaFarmaceutica || "").replace(/[A-ZÀ-Ý]{2,}/g, function (w) { return w.toLowerCase(); }).trim();
+    }
+
+    function aifaSelection(name, f) {
+      var packs = f.confezioni || [];
+      var label = aifaFormLabel(f);
+      var sel = { name: name, display: name + (label ? " " + label : ""), atc: (f.codiceAtc || [])[0] || "", aifaId: f.id || "" };
+      if (packs.length === 1) { sel.aic = packs[0].aic; sel.pack = packs[0].denominazionePackage || ""; }
+      return sel;
+    }
+
+    function showAifaForms(field, r) {
+      var box = document.getElementById(field.dataset.strengths);
+      if (!box) return;
+      var input = field.querySelector("input");
+      aifaForms(r.aifaName).then(function (forms) {
+        if (input.value !== r.name || !selectedMed || selectedMed.name !== r.name) return; // the user moved on
+        var holder = box.querySelector(".strengths");
+        holder.textContent = "";
+        if (!forms.length) { box.classList.add("hidden"); return; }
+        forms.forEach(function (f) {
+          var b = el("button", "", aifaFormLabel(f)); b.type = "button"; b.setAttribute("aria-pressed", "false");
+          b.setAttribute("translate", "no");
+          b.addEventListener("click", function () {
+            holder.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+            b.setAttribute("aria-pressed", "true");
+            selectedMed = aifaSelection(r.name, f);
+            input.value = selectedMed.display;
+            // flagPrescrizione "1" means a prescription is needed in Italy; "0" means it is sold without one.
+            var flags = (f.confezioni || []).map(function (p) { return p.flagPrescrizione; });
+            var source = document.getElementById("med-source");
+            if (flags.length && flags.every(function (x) { return x === "0"; })) source.value = "over-the-counter";
+            else if (flags.length && flags.every(function (x) { return x === "1"; })) source.value = "out-of-network";
+          });
+          holder.appendChild(b);
+        });
+        box.classList.remove("hidden");
+      });
+    }
+
+    var selectedMed = null;     // { name, rxcui, ndc, display } or, for an Italian medicine, { name, display, aic, atc, aifaId }
     var selectedDiagnoses = []; // [{ code, name }] or [{ text }]
 
     document.querySelectorAll("[data-suggest]").forEach(setupSuggest);
@@ -1097,6 +1197,9 @@
           if (kind === "icd") {
             li.appendChild(el("span", "s-name", r.name));
             li.appendChild(el("span", "s-sub", (r.system === "icd10im" ? "Codice ICD-10-IM " : "ICD-10 code ") + r.code));
+          } else if (r.aifaKind) {
+            li.appendChild(el("span", "s-name", r.name));
+            li.appendChild(el("span", "s-sub", r.aifaKind === "ingredient" ? "Active ingredient (AIFA)" : "Medicine (AIFA)"));
           } else {
             li.appendChild(el("span", "s-name", r.name));
             li.appendChild(el("span", "s-sub", plainForm(r.form)));
@@ -1125,7 +1228,8 @@
         } else if (kind === "med") {
           input.value = r.name;
           selectedMed = { name: r.name, display: r.name, form: r.form };
-          showStrengths(field, r);
+          if (r.aifaKind === "medicine") showAifaForms(field, r);
+          else showStrengths(field, r);
         } else {
           input.value = r.name;
         }
@@ -1655,7 +1759,7 @@
         subject:{reference:"Patient/" + client.patient.id},
         informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
         category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
-        note:[{text:"Patient-reported " + (source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
+        note:[{text:"Patient-reported " + (source === "parafarmacia" ? "over-the-counter medication (from a parafarmacia)." : source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
       };
       if (selectedDiagnoses.length) {
         resource.reasonCode = selectedDiagnoses.map(function (dx) {
