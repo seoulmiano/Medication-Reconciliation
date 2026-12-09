@@ -129,6 +129,8 @@
     "Photo added. It will be saved with this medicine.": "Foto aggiunta. Verrà salvata con questo medicinale.",
 
     // Medicine forms in the suggestion list
+    "Medicine (AIFA)": "Medicinale (AIFA)",
+    "Active ingredient (AIFA)": "Principio attivo (AIFA)",
     "Pill you swallow": "Compressa da inghiottire",
     "Capsule you swallow": "Capsula da inghiottire",
     "Liquid you drink": "Liquido da bere",
