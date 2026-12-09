@@ -279,7 +279,7 @@
                 <ul id="med-name-list" class="suggest hidden" role="listbox" aria-label="Medicine matches"></ul>
                 <div id="med-strengths" class="hidden"><span class="field-label">How strong is it? (tap one)</span><div class="strengths"></div></div>
               </div>
-              <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="over-the-counter">From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
+              <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="parafarmacia" lang="it" hidden disabled>Parafarmacia</option><option value="over-the-counter" selected>From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
               <div class="field"><label for="med-dose">How do you take it?</label><input id="med-dose" name="dose" maxlength="300" placeholder="Like “1 pill in the morning”"></div>
               <div class="field" data-suggest="icd">
                 <label for="med-dx">What is it for? (diagnosis)</label>
@@ -425,7 +425,20 @@
     document.addEventListener("i18n:change", function () {
       if (summary) { renderNextAppointment(summary.appointments); renderCodedLists(summary); }
       renderPickedDiagnoses();
+      syncSourceOptions();
     });
+
+    // "Where did you get it?": Italy has a third place, the parafarmacia, which
+    // sells only medicines that need no prescription. It shows only in Italian.
+    function syncSourceOptions() {
+      var select = document.getElementById("med-source");
+      var para = select && select.querySelector('option[value="parafarmacia"]');
+      if (!para) return;
+      var it = !!(window.I18N && I18N.lang === "it");
+      para.hidden = !it; para.disabled = !it;
+      if (!it && select.value === "parafarmacia") select.value = "over-the-counter";
+    }
+    syncSourceOptions();
 
     // The parts of the page that show diagnosis or procedure codes.
     function renderCodedLists(data) {
@@ -1746,7 +1759,7 @@
         subject:{reference:"Patient/" + client.patient.id},
         informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
         category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
-        note:[{text:"Patient-reported " + (source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
+        note:[{text:"Patient-reported " + (source === "parafarmacia" ? "over-the-counter medication (from a parafarmacia)." : source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
       };
       if (selectedDiagnoses.length) {
         resource.reasonCode = selectedDiagnoses.map(function (dx) {
