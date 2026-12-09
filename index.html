@@ -154,6 +154,9 @@
   .pop-close { min-width:48px; min-height:48px; border-radius:50%; border:2px solid #fff; background:transparent; color:#fff; font-size:1.5rem; font-weight:800; cursor:pointer; }
   .pop-close:hover { background:rgba(255,255,255,.15); }
   .pop-body { padding:18px; overflow:auto; }
+  dialog.pop.pop-narrow { width:min(520px,calc(100% - 24px)); }
+  .med-stopped { margin:6px 0; padding:8px 10px; border-radius:8px; background:var(--brand-tint); font-size:.95rem; }
+  .med-stopped p { margin:0; }
   .label-list { display:grid; gap:8px; margin-top:8px; }
   .label-pick { text-align:left; width:100%; padding:12px 14px; border:2px solid var(--line); border-radius:10px; background:#fff; cursor:pointer; font:inherit; transition:border-color var(--fast) var(--ease),background-color var(--fast) var(--ease); }
   .label-pick:hover { border-color:var(--brand); background:var(--brand-tint); }
@@ -257,6 +260,7 @@
               <div class="fold-body"><div class="fold-inner"><div class="fold-pad" id="completed-medications"></div></div></div>
             </section>
           </div>
+          <p id="board-status" class="form-status" role="status"></p>
           <p class="hint" style="margin-top:12px">Tap “Read about this medicine” to see its official label (DailyMed labels, from the FDA). Check that the strength and maker match your bottle.</p>
         </div></div></div>
       </section>
@@ -370,6 +374,35 @@
   <dialog id="label-dialog" class="pop" aria-labelledby="label-title">
     <div class="pop-head"><h2 id="label-title">About this medicine</h2><button type="button" class="pop-close" data-close aria-label="Close">×</button></div>
     <div class="pop-body" id="label-body"></div>
+  </dialog>
+
+  <!-- Pop-out: tell us you stopped taking a medicine -->
+  <dialog id="stop-dialog" class="pop pop-narrow" aria-labelledby="stop-title">
+    <div class="pop-head"><h2 id="stop-title">I stopped taking</h2><button type="button" class="pop-close" data-close aria-label="Close">×</button></div>
+    <div class="pop-body">
+      <p class="hint">Tell your care team why you stopped and when. This does not change your prescription.</p>
+      <form id="stop-form" novalidate>
+        <div class="field"><label for="stop-reason">Why did you stop? *</label>
+          <select id="stop-reason" name="reason" required>
+            <option value="">Choose a reason</option>
+            <option value="side-effects" data-en="It gave me side effects">It gave me side effects</option>
+            <option value="not-helping" data-en="It was not helping">It was not helping</option>
+            <option value="feel-better" data-en="I feel better now">I feel better now</option>
+            <option value="doctor-said" data-en="My doctor told me to stop">My doctor told me to stop</option>
+            <option value="cost" data-en="It costs too much">It costs too much</option>
+            <option value="hard-to-take" data-en="It is hard to take">It is hard to take</option>
+            <option value="other" data-en="Other reason">Other reason</option>
+          </select>
+        </div>
+        <div class="field"><label for="stop-details">Tell us more</label><textarea id="stop-details" name="details" maxlength="1000" placeholder="For example, what side effect you had"></textarea></div>
+        <div class="field"><label for="stop-date">Date you stopped *</label><input type="date" id="stop-date" name="date" required></div>
+        <p id="stop-status" class="form-status" role="status"></p>
+        <div class="btn-row">
+          <button type="submit" class="btn">Save</button>
+          <button type="button" class="btn secondary" data-close>Cancel</button>
+        </div>
+      </form>
+    </div>
   </dialog>
 
   <!-- Pop-out: camera for scanning or taking a photo -->
@@ -779,6 +812,17 @@
       (data.medicationStatements || []).forEach(function (item) { all.push({ resource:item, kind:"statement" }); });
       var groups = { active:[], stopped:[], completed:[] };
       var emptyText = { active:"No medicines you are taking now.", stopped:"No stopped medicines.", completed:"No finished medicines." };
+      // A medicine the patient said they stopped (a "stopped" MedicationStatement
+      // that points back to it with derivedFrom) moves out of "Taking now".
+      var stoppedRefs = {};
+      (data.medicationStatements || []).forEach(function (s) {
+        if (String(s.status || "").toLowerCase() !== "stopped") return;
+        (s.derivedFrom || []).forEach(function (ref) { if (ref && ref.reference) stoppedRefs[ref.reference] = true; });
+      });
+      all = all.filter(function (entry) {
+        var ref = (entry.kind === "statement" ? "MedicationStatement/" : "MedicationRequest/") + entry.resource.id;
+        return !(entry.resource.id && stoppedRefs[ref]);
+      });
       all.forEach(function (entry) { groups[medicationStatus(entry.resource, entry.kind === "statement")].push(entry); });
       ["active","stopped","completed"].forEach(function (group) {
         var host = document.getElementById(group + "-medications");
@@ -811,8 +855,21 @@
       card.appendChild(forRow);
 
       var meta = document.createElement("p"); meta.className = "med-meta";
-      meta.textContent = (entry.kind === "statement" ? "You added this" : "From your doctor") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
+      // A "stopped" note the patient saved for a prescription still came from the doctor.
+      var fromDoctor = entry.kind !== "statement" || (item.derivedFrom || []).some(function (ref) { return /^MedicationRequest\//.test((ref && ref.reference) || ""); });
+      meta.textContent = (fromDoctor ? "From your doctor" : "You added this") + (item.authoredOn ? " · " + item.authoredOn : "") + (item.effectiveDateTime ? " · " + item.effectiveDateTime : "");
       card.appendChild(meta);
+
+      if (group === "stopped") {
+        var stopDate = item.effectivePeriod && item.effectivePeriod.end;
+        var stopReason = (item.statusReason || []).map(codeText).filter(Boolean).join("; ");
+        if (stopDate || stopReason) {
+          var stopBox = document.createElement("div"); stopBox.className = "med-stopped";
+          if (stopDate) { var sd = document.createElement("p"); sd.textContent = "Stopped on " + formatDay(stopDate); stopBox.appendChild(sd); }
+          if (stopReason) { var sr = document.createElement("p"); sr.textContent = "Why: " + stopReason; stopBox.appendChild(sr); }
+          card.appendChild(stopBox);
+        }
+      }
 
       var actions = document.createElement("div"); actions.className = "btn-row";
       var read = document.createElement("button"); read.type = "button"; read.className = "btn secondary small"; read.textContent = "Read about this medicine";
@@ -835,6 +892,11 @@
         var button = document.createElement("button"); button.type = "button"; button.className = "btn small"; button.textContent = "Ask for a refill";
         button.addEventListener("click", function () { submitRefillRequest(item, button); });
         actions.appendChild(button);
+      }
+      if (group === "active") {
+        var stop = document.createElement("button"); stop.type = "button"; stop.className = "btn secondary small"; stop.textContent = "I stopped taking";
+        stop.addEventListener("click", function () { openStopDialog(entry); });
+        actions.appendChild(stop);
       }
       card.appendChild(actions);
       return card;
@@ -1726,6 +1788,98 @@
         showFormStatus("message-status", "We could not send the refill request. Please try again.", true);
       });
     }
+
+    // ================= "I stopped taking" pop-out =================
+    // Saves a MedicationStatement with status "stopped" that points back to the
+    // medicine (derivedFrom), with the reason (statusReason) and the date
+    // (effectivePeriod.end). The doctor's prescription itself is not changed.
+    // Then a message tells the care team.
+    var stopDialog = document.getElementById("stop-dialog");
+    var stopForm = document.getElementById("stop-form");
+    var stopEntry = null;
+    setupDialog(stopDialog);
+    stopForm.addEventListener("input", function () { var st = document.getElementById("stop-status"); if (st.classList.contains("error")) { st.textContent = ""; st.className = "form-status"; } });
+
+    function todayString() {
+      var d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    // "2026-12-09" -> a short date in the page's language. Read as a local day.
+    function formatDay(value) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+      if (!m) return String(value || "");
+      return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(I18N.locale(), { dateStyle:"medium" });
+    }
+
+    function openStopDialog(entry) {
+      stopEntry = entry;
+      stopForm.reset();
+      document.getElementById("stop-title").textContent = medicationLabel(entry.resource);
+      var date = document.getElementById("stop-date");
+      date.max = todayString(); date.value = todayString();
+      var status = document.getElementById("stop-status"); status.textContent = ""; status.className = "form-status";
+      stopForm.querySelector('[type="submit"]').disabled = false;
+      stopDialog.showModal();
+      document.getElementById("stop-reason").focus();
+    }
+
+    stopForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var client = window.fhirClient;
+      if (!client || !stopEntry) { showFormStatus("stop-status", "Please sign in again.", true); return; }
+      var reasonSelect = document.getElementById("stop-reason");
+      var details = document.getElementById("stop-details").value.trim();
+      var date = document.getElementById("stop-date").value;
+      if (!reasonSelect.value) { showFormStatus("stop-status", "Please choose why you stopped.", true); reasonSelect.focus(); return; }
+      if (reasonSelect.value === "other" && !details) { showFormStatus("stop-status", "Please tell us more about why you stopped.", true); document.getElementById("stop-details").focus(); return; }
+      if (!date) { showFormStatus("stop-status", "Please pick the date you stopped.", true); document.getElementById("stop-date").focus(); return; }
+      if (date > todayString()) { showFormStatus("stop-status", "The date cannot be in the future.", true); document.getElementById("stop-date").focus(); return; }
+
+      // Saved in English, like the rest of the record, whatever language the page shows.
+      var reasonText = reasonSelect.value === "other" ? details : reasonSelect.options[reasonSelect.selectedIndex].getAttribute("data-en") || reasonSelect.options[reasonSelect.selectedIndex].textContent;
+      var item = stopEntry.resource;
+      var sourceRef = (stopEntry.kind === "statement" ? "MedicationStatement/" : "MedicationRequest/") + item.id;
+      var patientRef = { reference:"Patient/" + client.patient.id };
+      var name = medicationLabel(item);
+      var resource = {
+        resourceType:"MedicationStatement", status:"stopped",
+        statusReason:[{ text:reasonText }],
+        subject:patientRef,
+        informationSource:{ reference:patientRef.reference, display:"Patient" },
+        dateAsserted:new Date().toISOString(),
+        effectivePeriod:{ end:date },
+        note:[{ text:"Patient reports they stopped taking this medicine on " + date + ". Reason: " + reasonText + (details && reasonSelect.value !== "other" ? ". Details: " + details : "") + "." }]
+      };
+      if (item.id) resource.derivedFrom = [{ reference:sourceRef }];
+      if (item.medicationCodeableConcept) resource.medicationCodeableConcept = item.medicationCodeableConcept;
+      else if (item.medicationReference) resource.medicationReference = item.medicationReference;
+      else resource.medicationCodeableConcept = { text:name };
+      var started = item.effectiveDateTime || (item.effectivePeriod && item.effectivePeriod.start) || item.authoredOn;
+      if (started && String(started).slice(0, 10) <= date) resource.effectivePeriod.start = started;
+      if (item.reasonCode) resource.reasonCode = item.reasonCode;
+      if (item.dosageInstruction || item.dosage) resource.dosage = item.dosage || item.dosageInstruction;
+
+      var submit = stopForm.querySelector('[type="submit"]');
+      submit.disabled = true;
+      showFormStatus("stop-status", "Saving…", false);
+      client.create(resource).then(function (saved) {
+        saved = saved && saved.resourceType ? saved : resource;
+        summary.medicationStatements.push(saved);
+        renderMedicationBoard(summary);
+        // Tell the care team too. If this message fails, the medicine is still saved as stopped.
+        client.create({
+          resourceType:"Communication", status:"completed", category:[{ text:"Medication stopped by patient" }],
+          subject:patientRef, sender:patientRef, sent:new Date().toISOString(),
+          payload:[{ contentString:resource.note[0].text.replace("this medicine", name) }]
+        }).catch(function () {});
+        stopDialog.close();
+        showFormStatus("board-status", "Saved. " + name + " is now under “Stopped”.", false);
+      }).catch(function () {
+        submit.disabled = false;
+        showFormStatus("stop-status", "We could not save this. Please try again.", true);
+      });
+    });
 
     function showFormStatus(id, message, isError) {
       var node = document.getElementById(id); node.textContent = message;
