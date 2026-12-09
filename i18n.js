@@ -253,6 +253,10 @@
     "Patient-facing SMART on FHIR demo": "Demo SMART on FHIR per i pazienti",
     "Medicine labels: DailyMed and openFDA. Codes: NLM Clinical Tables.": "Foglietti dei medicinali: DailyMed e openFDA. Codici: NLM Clinical Tables.",
     "Medicine labels: DailyMed and openFDA. Italian medicines: AIFA. Codes: NLM Clinical Tables.": "Foglietti dei medicinali: DailyMed e openFDA. Medicinali italiani: AIFA. Codici: NLM Clinical Tables.",
+    "Developed by Lawrence Solmiano, MHA": "Sviluppato da Lawrence Solmiano, MHA",
+    "Disclaimer:": "Avvertenza:",
+    "For training, simulation and educational purposes only.": "Solo a scopo di formazione, simulazione e didattica.",
+    "The patient profiles and health data displayed are artificially generated for demonstration purposes only and do not reflect real patient records or guaranteed clinical performance.": "I profili dei pazienti e i dati sanitari mostrati sono generati artificialmente solo a scopo dimostrativo e non rappresentano cartelle cliniche reali né prestazioni cliniche garantite.",
 
     // Italian medicine codes (AIC) and AIFA lookup
     "See this medicine on AIFA Medicinali": "Vedi questo medicinale su AIFA Medicinali",
