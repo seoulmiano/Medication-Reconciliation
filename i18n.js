@@ -65,6 +65,7 @@
 
     // Medicines check
     "My medicines check": "Controllo dei miei medicinali",
+    "Medication List": "Elenco dei farmaci",
     "Look over your medicines. Is anything missing or wrong? Tell your care team.": "Controlla i tuoi medicinali. Manca qualcosa o c’è un errore? Dillo al tuo team di cura.",
     "My health problems (diagnoses)": "I miei problemi di salute (diagnosi)",
     "Each one shows its ICD-10 code. A code is how doctors name a health problem.": "Ognuno mostra il suo codice ICD-10-IM, la classificazione italiana delle diagnosi. Il codice è il modo in cui i medici indicano un problema di salute.",
@@ -312,9 +313,10 @@
     [/^Name: ([\s\S]+)$/, "Nome: $1"],
     [/^Sex: (.+)$/, function (all, sex) { return "Sesso: " + (Object.prototype.hasOwnProperty.call(IT, sex) ? IT[sex] : sex); }],
     // English shows YYYY-MM-DD; Italian shows DD-MM-YYYY (or MM-YYYY when only month and year are known).
-    [/^Date of birth: (\d{4})-(\d{2})-(\d{2})$/, "Data di nascita: $3-$2-$1"],
-    [/^Date of birth: (\d{4})-(\d{2})$/, "Data di nascita: $2-$1"],
-    [/^Date of birth: (.+)$/, "Data di nascita: $1"],
+    [/^(?:DOB|Date of birth): (\d{4})-(\d{2})-(\d{2})$/, "Data di nascita: $3-$2-$1"],
+    [/^(?:DOB|Date of birth): (\d{4})-(\d{2})$/, "Data di nascita: $2-$1"],
+    [/^(?:DOB|Date of birth): (.+)$/, "Data di nascita: $1"],
+    [/^Age: (\d+)$/, "Età: $1"],
     [/^Earlier results \((\d+)\)$/, "Risultati precedenti ($1)"],
     [/^(\d+) years old$/, "$1 anni"],
     [/^You added this( · .*)?$/, "Aggiunto da te$1"],
