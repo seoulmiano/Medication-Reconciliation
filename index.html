@@ -68,6 +68,14 @@
 
   .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
   .muted,.hint { color:var(--muted); font-size:.95rem; }
+
+  /* ---------- Walkthroughs on the signed-out page ---------- */
+  #tour { padding:20px; margin-top:20px; }
+  #signed-out[hidden] ~ #tour { display:none; }
+  .tour-step { margin:20px 0 0; padding-top:20px; border-top:1px solid var(--line); display:grid; grid-template-columns:minmax(220px,1fr) 2fr; gap:20px 28px; align-items:center; }
+  .tour-step h3 { color:var(--brand-dark); font-size:1.3rem; margin-bottom:.3rem; }
+  .tour-step img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:10px; background:var(--brand-tint); box-shadow:var(--shadow); }
+  @media (max-width:760px) { .tour-step { grid-template-columns:1fr; gap:12px; } }
   .share-pick { border:1px solid var(--line); border-radius:10px; padding:10px 14px 12px; margin:0 0 14px; display:flex; flex-wrap:wrap; gap:6px 22px; }
   .share-pick legend { font-weight:700; padding:0 6px; }
   .share-pick label { display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
@@ -246,6 +254,38 @@
       <p>Sign in to see your medicines and health record.</p>
       <p class="btn-row"><a class="btn" href="./launch.html">Sign in</a> <a class="btn secondary" href="./health.html">Check the site</a></p>
     </section>
+
+    <!-- Short walkthroughs for people who have not signed in yet. Hidden with the sign-in card. -->
+    <section id="tour" class="card" aria-labelledby="tour-title">
+      <h2 id="tour-title">See how it works</h2>
+      <p class="hint">These short videos use a made-up patient. No real health records are shown.</p>
+      <figure class="tour-step">
+        <figcaption><h3>Read about this medicine</h3><p>Open the official label for any medicine on your list. Pick the one that matches your bottle to see what it is for and how to take it.</p></figcaption>
+        <img data-tour="read-about-medicine" width="800" height="560" loading="lazy" decoding="async" alt="Walkthrough: tapping Read about this medicine on lisinopril, picking a label, and scrolling through what it is for and how to take it">
+      </figure>
+      <figure class="tour-step">
+        <figcaption><h3>Add a medicine</h3><p>Type a few letters, tap your medicine and how strong it is, and add what it is for. It shows up under “Taking now” for your care team.</p></figcaption>
+        <img data-tour="add-medicine" width="800" height="560" loading="lazy" decoding="async" alt="Walkthrough: typing a medicine name, picking a strength, adding how to take it and a diagnosis, then saving it to the list">
+      </figure>
+      <figure class="tour-step">
+        <figcaption><h3>I stopped taking</h3><p>Tell your care team why you stopped and when. The medicine moves to “Stopped”. Your prescription does not change.</p></figcaption>
+        <img data-tour="stopped-taking" width="800" height="560" loading="lazy" decoding="async" alt="Walkthrough: tapping I stopped taking on atorvastatin, choosing a reason and a date, and seeing it move to Stopped">
+      </figure>
+    </section>
+    <script>
+      // Show the walkthroughs in the page's language. Loaded only when scrolled near.
+      (function () {
+        function syncTour() {
+          var lang = window.I18N && I18N.lang === "it" ? "it" : "en";
+          document.querySelectorAll("img[data-tour]").forEach(function (img) {
+            var src = "images/walkthrough/" + img.getAttribute("data-tour") + "-" + lang + ".gif";
+            if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+          });
+        }
+        syncTour();
+        document.addEventListener("i18n:change", syncTour);
+      })();
+    </script>
 
     <div id="loading" class="hidden" aria-live="polite">
       <p class="muted"><span class="spinner" aria-hidden="true"></span>Loading your record…</p>
