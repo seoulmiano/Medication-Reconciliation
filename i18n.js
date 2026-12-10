@@ -38,7 +38,7 @@
     "Medication Tracking Made Easy": "Monitoraggio dei farmaci semplificato",
     "Please sign in": "Accedi, per favore",
     "See how it works": "Guarda come funziona",
-    "These short videos use a made-up patient. No real health records are shown.": "Questi brevi video usano un paziente inventato. Non si vedono dati sanitari reali.",
+    "These short videos use a made-up patient. No real health records are shown. Tap a video to see it bigger.": "Questi brevi video usano un paziente inventato. Non si vedono dati sanitari reali. Tocca un video per vederlo più grande.",
     "Open the official label for any medicine on your list. Pick the one that matches your bottle to see what it is for and how to take it.": "Apri il foglietto ufficiale di un medicinale del tuo elenco. Scegli quello che corrisponde alla tua confezione per vedere a cosa serve e come prenderlo.",
     "Type a few letters, tap your medicine and how strong it is, and add what it is for. It shows up under “Taking now” for your care team.": "Scrivi qualche lettera, tocca il tuo medicinale e il dosaggio, e aggiungi a cosa serve. Comparirà in “In uso ora” per il tuo team di cura.",
     "Tell your care team why you stopped and when. The medicine moves to “Stopped”. Your prescription does not change.": "Di’ al tuo team di cura perché hai smesso e quando. Il medicinale passa a “Sospesi”. La tua prescrizione non cambia.",
