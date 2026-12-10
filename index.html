@@ -127,22 +127,26 @@
   .summary-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
   .summary-grid section { padding:16px; }
   .summary-grid .results-card { grid-column:1 / -1; }
-  .results { list-style:none; padding-left:0; margin-top:10px; }
-  .results > li { border-top:1px solid var(--line); padding:10px 2px; }
-  .results > li:first-child { border-top:0; }
-  .result-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+  .results-wrap { overflow-x:auto; margin-top:10px; }
+  .results { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .results th { text-align:left; color:var(--brand-dark); font-weight:700; padding:8px 10px; border-bottom:2px solid var(--line); vertical-align:bottom; }
+  .results td { padding:10px; border-top:1px solid var(--line); vertical-align:top; }
+  .results tbody tr:first-child td { border-top:0; }
+  .results .col-test { width:44%; }
+  .results .col-range { width:28%; }
   .result-name { font-weight:700; color:var(--ink); }
-  .result-value { font-weight:700; font-variant-numeric:tabular-nums; }
-  .result-meta { color:var(--muted); font-size:.92rem; margin-top:2px; }
+  .result-date, .result-range-note { display:block; color:var(--muted); font-size:.88rem; margin-top:2px; }
   .result-range { white-space:nowrap; }
+  .result-value { font-weight:700; }
   .result-flag { display:inline-block; margin-left:8px; padding:0 8px; border-radius:999px; border:1px solid var(--red); background:var(--red-soft); color:var(--red); font-size:.85rem; font-weight:800; }
-  .results > li.abnormal > .result-head .result-value, .result-history li.abnormal .h-value { color:var(--red); }
+  .results tr.abnormal .result-value, .result-history li.abnormal .h-value { color:var(--red); }
   .results details { margin-top:6px; font-size:.92rem; }
   .results summary { cursor:pointer; color:var(--brand-dark); font-weight:600; }
   .result-history { list-style:none; padding-left:0; margin-top:4px; }
   .result-history li { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; padding:3px 0; border-bottom:1px dashed var(--line); }
   .result-history .h-date { color:var(--muted); min-width:7.5em; }
-  .result-history .h-value { font-weight:600; font-variant-numeric:tabular-nums; }
+  .result-history .h-value { font-weight:600; }
+  @media (max-width:600px) { .results { font-size:.95rem; } .results th, .results td { padding:8px 5px; } .results .col-test { width:38%; } .results .col-range { width:30%; } .result-range { white-space:normal; } .result-flag { margin-left:0; margin-top:2px; } .result-value { display:block; overflow-wrap:anywhere; } }
   #qr { display:none; margin-top:.75rem; }
   #share-link { min-height:72px; }
 
@@ -365,7 +369,7 @@
             <section class="card"><h3>Health problems</h3><ul id="problems"></ul></section>
             <section class="card"><h3>Allergies</h3><ul id="allergies"></ul></section>
             <section class="card"><h3>Shots (vaccines)</h3><ul id="immunizations"></ul></section>
-            <section class="card results-card"><h3>Test results</h3><p class="hint">Each test shows its latest result. Results outside the range are marked in red with “High”, “Low” or “Abnormal”. A “typical range for adults” is a general guide, not your lab’s range. Ask your care team what your results mean.</p><ul id="results" class="results"></ul></section>
+            <section class="card results-card"><h3>Test results</h3><p class="hint">Each test shows its latest result and its date. Results outside the range are marked in red with “High”, “Low” or “Abnormal”. A range marked “typical for adults” is a general guide, not your lab’s range. Ask your care team what your results mean.</p><div class="results-wrap"><table class="results"><thead><tr><th scope="col" class="col-test">Test</th><th scope="col" class="col-range">Reference values</th><th scope="col">Result</th></tr></thead><tbody id="results"></tbody></table></div></section>
             <section class="card"><h3>Procedures</h3><ul id="procedures"></ul></section>
           </div>
         </div></div></div>
@@ -2190,10 +2194,19 @@
       return typeof n === "number" ? n.toLocaleString(I18N.locale(), { maximumFractionDigits: 6, useGrouping: false }) : String(n);
     }
 
+    // Results are shown rounded to 1 decimal place: 6.43 -> 6.4 and 1.03 -> 1.0.
+    // Whole numbers in the record (140 mmHg, 72 /min) stay whole.
+    function round1(n) { return typeof n === "number" ? Math.round(n * 10) / 10 : n; }
+    function num1(n) {
+      if (typeof n !== "number") return String(n);
+      var digits = Number.isInteger(n) ? 0 : 1;
+      return round1(n).toLocaleString(I18N.locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+    }
+
     function quantityText(q) {
       if (!q || q.value == null) return "";
       var unit = displayUnit(q.unit || q.code);
-      return (q.comparator || "") + num(q.value) + (unit ? (unit === "%" ? "" : " ") + unit : "");
+      return (q.comparator || "") + num1(q.value) + (unit ? (unit === "%" ? "" : " ") + unit : "");
     }
 
     // The value of one Observation (or one of its components) as text.
@@ -2310,8 +2323,9 @@
       if (given) return given === "normal" ? "" : given;
       var q = part.valueQuantity;
       if (!q || typeof q.value !== "number" || !range) return "";
-      if (range.low != null && q.value < range.low) return "Low";
-      if (range.high != null && (range.below ? q.value >= range.high : q.value > range.high)) return "High";
+      var v = round1(q.value); // compare the value the patient sees, so the flag never contradicts it
+      if (range.low != null && v < range.low) return "Low";
+      if (range.high != null && (range.below ? v >= range.high : v > range.high)) return "High";
       return "";
     }
 
@@ -2326,7 +2340,7 @@
         var sys = described.filter(function (d) { return loincCode(d.c.code) === "8480-6"; })[0];
         var dia = described.filter(function (d) { return loincCode(d.c.code) === "8462-4"; })[0];
         if (sys && dia && sys.c.valueQuantity && dia.c.valueQuantity) {
-          value = num(sys.c.valueQuantity.value) + "/" + num(dia.c.valueQuantity.value) + " " + displayUnit(sys.c.valueQuantity.unit || sys.c.valueQuantity.code);
+          value = num1(sys.c.valueQuantity.value) + "/" + num1(dia.c.valueQuantity.value) + " " + displayUnit(sys.c.valueQuantity.unit || sys.c.valueQuantity.code);
           if (sys.r && dia.r && [sys.r.low, sys.r.high, dia.r.low, dia.r.high].every(function (n) { return n != null; })) {
             rangeLabel = sys.r.low + "–" + sys.r.high + "/" + dia.r.low + "–" + dia.r.high + " " + (sys.r.unit || "");
             range = sys.r;
@@ -2382,39 +2396,22 @@
       list.textContent = "";
       var groups = groupResults(data.results || [], data.patient);
       if (!groups.length) {
-        var empty = document.createElement("li");
-        empty.textContent = "None recorded";
-        list.appendChild(empty);
+        var empty = document.createElement("tr"), cell = document.createElement("td");
+        cell.colSpan = 3; cell.textContent = "None recorded";
+        empty.appendChild(cell); list.appendChild(empty);
         return;
       }
       groups.forEach(function (history) {
         var latest = history[0];
-        var li = document.createElement("li");
-        if (latest.flag) li.classList.add("abnormal");
+        var tr = document.createElement("tr");
+        if (latest.flag) tr.classList.add("abnormal");
 
-        var head = document.createElement("div"); head.className = "result-head";
+        // Test: name, date of the latest result, and earlier results one tap away.
+        var testCell = document.createElement("td");
         var name = document.createElement("span"); name.className = "result-name"; name.textContent = latest.name;
-        var valueWrap = document.createElement("span");
-        var value = document.createElement("span"); value.className = "result-value"; value.textContent = latest.value;
-        valueWrap.appendChild(value);
-        if (latest.flag) valueWrap.appendChild(flagBadge(latest.flag));
-        head.appendChild(name); head.appendChild(valueWrap);
-        li.appendChild(head);
-
-        var meta = document.createElement("div"); meta.className = "result-meta";
-        var date = document.createElement("span");
+        var date = document.createElement("span"); date.className = "result-date";
         date.textContent = latest.when ? formatDay(latest.when) : "Date not recorded";
-        meta.appendChild(date);
-        if (latest.rangeLabel) {
-          meta.appendChild(document.createTextNode(" · "));
-          var label = document.createElement("span"); label.textContent = latest.typical ? "Typical range for adults:" : "Reference range:";
-          meta.appendChild(label);
-          meta.appendChild(document.createTextNode(" "));
-          var rangeValue = document.createElement("span"); rangeValue.className = "result-range"; rangeValue.textContent = latest.rangeLabel;
-          meta.appendChild(rangeValue);
-        }
-        li.appendChild(meta);
-
+        testCell.appendChild(name); testCell.appendChild(date);
         if (history.length > 1) {
           var details = document.createElement("details");
           var summaryEl = document.createElement("summary");
@@ -2431,9 +2428,30 @@
             ul.appendChild(row);
           });
           details.appendChild(ul);
-          li.appendChild(details);
+          testCell.appendChild(details);
         }
-        list.appendChild(li);
+
+        // Reference values: the lab's range, or a typical adult range (labelled), or a dash.
+        var rangeCell = document.createElement("td");
+        if (latest.rangeLabel) {
+          var rangeValue = document.createElement("span"); rangeValue.className = "result-range"; rangeValue.textContent = latest.rangeLabel;
+          rangeCell.appendChild(rangeValue);
+          if (latest.typical) {
+            var note = document.createElement("span"); note.className = "result-range-note"; note.textContent = "typical for adults";
+            rangeCell.appendChild(note);
+          }
+        } else {
+          rangeCell.textContent = "—";
+        }
+
+        // Result: value rounded to 1 decimal, red with a flag when out of range.
+        var resultCell = document.createElement("td");
+        var value = document.createElement("span"); value.className = "result-value"; value.textContent = latest.value;
+        resultCell.appendChild(value);
+        if (latest.flag) resultCell.appendChild(flagBadge(latest.flag));
+
+        tr.appendChild(testCell); tr.appendChild(rangeCell); tr.appendChild(resultCell);
+        list.appendChild(tr);
       });
     }
 
