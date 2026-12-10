@@ -63,7 +63,7 @@
   .hero { background:linear-gradient(135deg,var(--brand-dark),var(--brand) 60%,var(--brand-mid)); color:#fff; border-radius:var(--radius); padding:28px; margin-bottom:20px; }
   .hero h1 { color:#fff; font-size:clamp(1.7rem,4vw,2.4rem); }
   .hero p { color:#E3F0ED; font-size:1.05rem; margin:.3rem 0 0; }
-  .who { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:1rem; }
+  .who { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; font-size:calc(1rem + 2px); }
   .who span { background:rgba(255,255,255,.13); padding:4px 12px; border-radius:999px; }
 
   .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
@@ -264,7 +264,7 @@
       </section>
 
       <section class="fold card" data-fold="meds" id="meds-section">
-        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">My medicines check<span class="chev" aria-hidden="true"></span></button></h2>
+        <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Medication List<span class="chev" aria-hidden="true"></span></button></h2>
         <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
           <p>Look over your medicines. Is anything missing or wrong? Tell your care team.</p>
           <div class="dx-panel">
@@ -641,7 +641,7 @@
       who.textContent = "";
       var patientName = formatName(patient);
       // Dates are written YYYY-MM-DD here; i18n.js shows DD-MM-YYYY in Italian.
-      [patientName === "Name not recorded" ? patientName : "Name: " + patientName, patient.gender ? "Sex: " + patient.gender : "Sex not recorded", patient.birthDate ? "Date of birth: " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
+      [patientName === "Name not recorded" ? patientName : "Name: " + patientName, patient.gender ? "Sex: " + patient.gender : "Sex not recorded", patient.birthDate ? "DOB: " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
         .forEach(function (text) { var s = document.createElement("span"); s.textContent = text; who.appendChild(s); });
       fillList("allergies", data.allergies, function (item, li) { li.textContent = codeText(item.code) || "Unnamed"; });
       fillList("immunizations", data.immunizations, function (item, li) { li.textContent = codeText(item.vaccineCode) || "Unnamed"; });
@@ -2235,15 +2235,24 @@
       return round1(n).toLocaleString(I18N.locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
     }
 
-    function quantityText(q) {
+    // Blood pressure (and anything else in mmHg) is shown as whole numbers: 128.6 -> 129.
+    var BP_CODES = ["85354-9", "55284-4", "8480-6", "8462-4"];
+    function showsWhole(part) {
+      var q = part && part.valueQuantity;
+      var unit = q ? String(q.unit || q.code || "").toLowerCase() : "";
+      return BP_CODES.indexOf(loincCode(part && part.code)) !== -1 || unit === "mm[hg]" || unit === "mmhg";
+    }
+    function shownValue(n, whole) { return whole ? Math.round(n) : round1(n); }
+
+    function quantityText(q, whole) {
       if (!q || q.value == null) return "";
       var unit = displayUnit(q.unit || q.code);
-      return (q.comparator || "") + num1(q.value) + (unit ? (unit === "%" ? "" : " ") + unit : "");
+      return (q.comparator || "") + (whole && typeof q.value === "number" ? num(Math.round(q.value)) : num1(q.value)) + (unit ? (unit === "%" ? "" : " ") + unit : "");
     }
 
     // The value of one Observation (or one of its components) as text.
     function valueText(v) {
-      if (v.valueQuantity) return quantityText(v.valueQuantity);
+      if (v.valueQuantity) return quantityText(v.valueQuantity, showsWhole(v));
       if (v.valueCodeableConcept) return codeText(v.valueCodeableConcept);
       if (v.valueString != null) return String(v.valueString);
       if (v.valueInteger != null) return String(v.valueInteger);
@@ -2355,7 +2364,7 @@
       if (given) return given === "normal" ? "" : given;
       var q = part.valueQuantity;
       if (!q || typeof q.value !== "number" || !range) return "";
-      var v = round1(q.value); // compare the value the patient sees, so the flag never contradicts it
+      var v = shownValue(q.value, showsWhole(part)); // compare the value the patient sees, so the flag never contradicts it
       if (range.low != null && v < range.low) return "Low";
       if (range.high != null && (range.below ? v >= range.high : v > range.high)) return "High";
       return "";
@@ -2372,7 +2381,7 @@
         var sys = described.filter(function (d) { return loincCode(d.c.code) === "8480-6"; })[0];
         var dia = described.filter(function (d) { return loincCode(d.c.code) === "8462-4"; })[0];
         if (sys && dia && sys.c.valueQuantity && dia.c.valueQuantity) {
-          value = num1(sys.c.valueQuantity.value) + "/" + num1(dia.c.valueQuantity.value) + " " + displayUnit(sys.c.valueQuantity.unit || sys.c.valueQuantity.code);
+          value = quantityText({ value: sys.c.valueQuantity.value }, true) + "/" + quantityText({ value: dia.c.valueQuantity.value }, true) + " " + displayUnit(sys.c.valueQuantity.unit || sys.c.valueQuantity.code);
           if (sys.r && dia.r && [sys.r.low, sys.r.high, dia.r.low, dia.r.high].every(function (n) { return n != null; })) {
             rangeLabel = sys.r.low + "–" + sys.r.high + "/" + dia.r.low + "–" + dia.r.high + " " + (sys.r.unit || "");
             range = sys.r;
@@ -2503,7 +2512,7 @@
       var today = new Date();
       var age = today.getFullYear() - year;
       if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
-      return age + " years old";
+      return "Age: " + age;
     }
 
     function base64url(value) {
