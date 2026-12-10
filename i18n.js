@@ -254,6 +254,8 @@
     // Health link
     "Make a safe link to share your health summary. A doctor can scan the code.": "Crea un link sicuro per condividere il tuo riepilogo salute. Un medico può scansionare il codice.",
     "Make a health link": "Crea un link salute",
+    "Choose what to share": "Scegli cosa condividere",
+    "Pick at least one item to share.": "Scegli almeno un elemento da condividere.",
     "SMART Health Link": "SMART Health Link",
     "QR code for the SMART Health Link": "Codice QR per lo SMART Health Link",
     "Locking your summary…": "Protezione del riepilogo…",
