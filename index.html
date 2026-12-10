@@ -68,6 +68,11 @@
 
   .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
   .muted,.hint { color:var(--muted); font-size:.95rem; }
+  .share-pick { border:1px solid var(--line); border-radius:10px; padding:10px 14px 12px; margin:0 0 14px; display:flex; flex-wrap:wrap; gap:6px 22px; }
+  .share-pick legend { font-weight:700; padding:0 6px; }
+  .share-pick label { display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; }
+  .share-pick input { width:20px; height:20px; accent-color:var(--brand); margin:0; }
+  @media (max-width:560px) { .share-pick { flex-direction:column; gap:0; } }
   .error { color:var(--red); } .success { color:var(--green); }
 
   /* ---------- Buttons and fields: big and easy to tap ---------- */
@@ -379,6 +384,13 @@
         <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Health link<span class="chev" aria-hidden="true"></span></button></h2>
         <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
           <p>Make a safe link to share your health summary. A doctor can scan the code.</p>
+          <fieldset class="share-pick" id="share-pick">
+            <legend>Choose what to share</legend>
+            <label><input type="checkbox" name="share-part" value="problems" checked> Health problems</label>
+            <label><input type="checkbox" name="share-part" value="allergies" checked> Allergies</label>
+            <label><input type="checkbox" name="share-part" value="medications" checked> Medications</label>
+            <label><input type="checkbox" name="share-part" value="results" checked> Test results</label>
+          </fieldset>
           <p><button id="share" type="button" class="btn">Make a health link</button></p>
           <p id="share-status" class="muted" role="status"></p>
           <textarea id="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
@@ -502,8 +514,22 @@
       renderMedicationBoard(data);
     }
 
+    // Health link: the patient picks which parts of the summary go in the link.
+    function sharedParts() {
+      var parts = {};
+      document.querySelectorAll('#share-pick input[name="share-part"]').forEach(function (box) { parts[box.value] = box.checked; });
+      return parts;
+    }
+    function syncShareButton() {
+      var parts = sharedParts();
+      var any = Object.keys(parts).some(function (k) { return parts[k]; });
+      document.getElementById("share").disabled = !any;
+      document.getElementById("share-status").textContent = any ? "" : "Pick at least one item to share.";
+    }
+    document.getElementById("share-pick").addEventListener("change", syncShareButton);
+
     document.getElementById("share").addEventListener("click", function () {
-      createHealthLink(summary).catch(function (error) {
+      createHealthLink(summary, sharedParts()).catch(function (error) {
         document.getElementById("share-status").textContent = error.message || String(error);
       });
     });
@@ -2052,11 +2078,11 @@
     // Encrypt the IPS, host it on the public SHL demo API, then put that short
     // manifest URL in the link. Spec:
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
-    async function createHealthLink(data) {
+    async function createHealthLink(data, parts) {
       var status = document.getElementById("share-status");
       status.textContent = "Locking your summary…";
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
-      var bundle = ipsBundle(data);
+      var bundle = ipsBundle(data, parts);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
       var key = base64url(keyBytes);
       var token = await new jose.CompactEncrypt(new TextEncoder().encode(JSON.stringify(bundle)))
@@ -2096,15 +2122,25 @@
       });
     }
 
-    function ipsBundle(data) {
+    // parts says which of problems, allergies, medications and results to include
+    // (all of them when it is left out). A part that is not picked is left out of
+    // the bundle completely, so the link never says "none" for something unshared.
+    function ipsBundle(data, parts) {
+      parts = parts || { problems: true, allergies: true, medications: true, results: true };
       var patient = data.patient;
       var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
+      var problems = parts.problems ? data.problems.map(entry) : [];
+      var allergies = parts.allergies ? data.allergies.map(entry) : [];
+      var medications = parts.medications ? data.medications.map(entry) : [];
       var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
+      var results = parts.results ? data.results.map(entry) : [];
       entries = entries.concat(problems, allergies, medications, immunizations, results);
+      var sections = [];
+      if (parts.problems) sections.push(section("Problems", "11450-4", problems));
+      if (parts.allergies) sections.push(section("Allergies and intolerances", "48765-2", allergies));
+      if (parts.medications) sections.push(section("Medications", "10160-0", medications));
+      sections.push(section("Immunizations", "11369-6", immunizations));
+      if (parts.results) sections.push(section("Results", "30954-2", results));
       var composition = {
         resourceType: "Composition", status: "final",
         type: loinc("60591-5", "Patient summary Document"),
@@ -2112,13 +2148,7 @@
         date: new Date().toISOString(),
         title: "International Patient Summary",
         author: [{ display: "Med Recon" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
+        section: sections
       };
       entries.unshift(entry(composition));
       return { resourceType: "Bundle", type: "document", timestamp: new Date().toISOString(), entry: entries };
