@@ -49,6 +49,7 @@
 
     // Identity
     "Gender not recorded": "Sesso non registrato",
+    "Sex not recorded": "Sesso non registrato",
     "Birth date not recorded": "Data di nascita non registrata",
     "Age not recorded": "Età non registrata",
     "Name not recorded": "Nome non registrato",
@@ -306,6 +307,12 @@
   // $1, $2 in the Italian are the parts the pattern captured.
   var IT_PATTERNS = [
     [/^Born (.+)$/, "Nato/a il $1"],
+    [/^Name: ([\s\S]+)$/, "Nome: $1"],
+    [/^Sex: (.+)$/, function (all, sex) { return "Sesso: " + (Object.prototype.hasOwnProperty.call(IT, sex) ? IT[sex] : sex); }],
+    // English shows YYYY-MM-DD; Italian shows DD-MM-YYYY (or MM-YYYY when only month and year are known).
+    [/^Date of birth: (\d{4})-(\d{2})-(\d{2})$/, "Data di nascita: $3-$2-$1"],
+    [/^Date of birth: (\d{4})-(\d{2})$/, "Data di nascita: $2-$1"],
+    [/^Date of birth: (.+)$/, "Data di nascita: $1"],
     [/^Earlier results \((\d+)\)$/, "Risultati precedenti ($1)"],
     [/^(\d+) years old$/, "$1 anni"],
     [/^You added this( · .*)?$/, "Aggiunto da te$1"],
