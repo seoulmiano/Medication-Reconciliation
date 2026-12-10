@@ -613,7 +613,9 @@
       var patient = data.patient;
       var who = document.getElementById("identity");
       who.textContent = "";
-      [formatName(patient), patient.gender || "Gender not recorded", patient.birthDate ? "Born " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
+      var patientName = formatName(patient);
+      // Dates are written YYYY-MM-DD here; i18n.js shows DD-MM-YYYY in Italian.
+      [patientName === "Name not recorded" ? patientName : "Name: " + patientName, patient.gender ? "Sex: " + patient.gender : "Sex not recorded", patient.birthDate ? "Date of birth: " + patient.birthDate : "Birth date not recorded", formatAge(patient.birthDate)]
         .forEach(function (text) { var s = document.createElement("span"); s.textContent = text; who.appendChild(s); });
       fillList("allergies", data.allergies, function (item, li) { li.textContent = codeText(item.code) || "Unnamed"; });
       fillList("immunizations", data.immunizations, function (item, li) { li.textContent = codeText(item.vaccineCode) || "Unnamed"; });
