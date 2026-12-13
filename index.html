@@ -17,6 +17,7 @@
   <!-- Language switch (English / Italiano). Loads first so text is translated before it shows. -->
   <script src="i18n.js"></script>
   <script src="italian-codes.js"></script>
+  <script src="add-medicine.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
   :root {
@@ -178,6 +179,17 @@
   .strengths button { min-height:44px; padding:6px 14px; border-radius:999px; border:2px solid var(--brand); background:#fff; color:var(--brand); font-weight:700; cursor:pointer; }
   .strengths button[aria-pressed="true"] { background:var(--brand); color:#fff; }
   .picked { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; list-style:none; padding:0; }
+  /* Warning sign for a possible interaction with a medicine on the list */
+  .interaction-warn { margin-top:10px; border:2px solid #B7791F; border-left-width:8px; background:#FFF7E6; color:var(--ink); border-radius:10px; padding:12px 14px; animation:pop 140ms var(--ease) both; }
+  .interaction-warn.serious { border-color:var(--red); background:var(--red-soft); }
+  .interaction-warn .iw-title { display:flex; align-items:center; gap:10px; margin:0 0 6px; font-size:1.1rem; font-weight:800; color:#7A4E0A; }
+  .interaction-warn.serious .iw-title { color:var(--red); }
+  .interaction-warn .iw-title svg { flex:none; width:30px; height:30px; }
+  .interaction-warn ul { margin:0; padding-left:20px; }
+  .interaction-warn li { margin:6px 0; line-height:1.35; }
+  .interaction-warn .iw-level { display:inline-block; font-size:.8rem; font-weight:800; text-transform:uppercase; letter-spacing:.03em; border-radius:999px; padding:1px 8px; margin:0 6px; vertical-align:1px; background:#8A5A0F; color:#fff; }
+  .interaction-warn .iw-level.serious { background:var(--red); }
+  .interaction-warn .iw-foot { margin:8px 0 0; font-size:.95rem; color:var(--muted); }
   .picked .chip button { border:0; background:none; color:var(--red); font-weight:800; font-size:1.1rem; cursor:pointer; min-width:32px; min-height:32px; }
   .photo-preview { display:flex; align-items:center; gap:12px; margin-top:8px; }
   .photo-preview img { width:96px; height:96px; object-fit:cover; border-radius:10px; border:2px solid var(--line); }
@@ -342,7 +354,7 @@
         <section class="fold card" data-fold="add" id="add-section">
           <h2 class="fold-head"><button type="button" class="fold-toggle" aria-expanded="true">Add a medicine<span class="chev" aria-hidden="true"></span></button></h2>
           <div class="fold-body"><div class="fold-inner"><div class="fold-pad">
-            <p class="hint">Add a medicine you buy at the store, or one from a doctor outside this clinic. Your care team will see it. It is not a prescription.</p>
+            <p class="hint">Add a medicine, vitamin or supplement you buy at the store, or a medicine from a doctor outside this clinic. Your care team will see it. It is not a prescription.</p>
             <div class="btn-row">
               <button type="button" class="btn secondary" id="scan-med">Scan barcode or QR code</button>
               <button type="button" class="btn secondary" id="photo-med">Take a photo of the label</button>
@@ -350,18 +362,19 @@
             <p id="scan-status" class="form-status" role="status"></p>
             <form id="medication-form" autocomplete="off">
               <div class="field" data-suggest="med" data-strengths="med-strengths">
-                <label for="med-name">Medicine name *</label>
-                <input id="med-name" name="medName" required maxlength="200" placeholder="Start typing, like “aspirin”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-name-list" aria-describedby="med-name-help">
-                <span id="med-name-help" class="hint">Type 2 or more letters. Then tap your medicine in the list.</span>
-                <ul id="med-name-list" class="suggest hidden" role="listbox" aria-label="Medicine matches"></ul>
+                <label for="med-name">Medicine, vitamin or supplement name *</label>
+                <input id="med-name" name="medName" required maxlength="200" placeholder="Start typing, like “aspirin” or “vitamin D”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-name-list" aria-describedby="med-name-help">
+                <span id="med-name-help" class="hint">Type 2 or more letters. Then tap your medicine, vitamin or supplement in the list.</span>
+                <ul id="med-name-list" class="suggest hidden" role="listbox" aria-label="Medicine, vitamin and supplement matches"></ul>
                 <div id="med-strengths" class="hidden"><span class="field-label">How strong is it? (tap one)</span><div class="strengths"></div></div>
+                <div id="med-interactions" class="interaction-warn hidden" aria-live="polite"></div>
               </div>
               <div class="field"><label for="med-source">Where did you get it? *</label><select id="med-source" name="source" required><option value="parafarmacia" lang="it" hidden disabled>Parafarmacia</option><option value="over-the-counter" selected>From the store (no prescription)</option><option value="out-of-network">From a doctor outside this clinic</option></select></div>
               <div class="field"><label for="med-dose">How do you take it?</label><input id="med-dose" name="dose" maxlength="300" placeholder="Like “1 pill in the morning”"></div>
-              <div class="field" data-suggest="icd">
+              <div class="field" data-suggest="dx">
                 <label for="med-dx">What is it for? (diagnosis)</label>
-                <input id="med-dx" maxlength="200" placeholder="Like “high blood pressure”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-dx-list" aria-describedby="med-dx-help">
-                <span id="med-dx-help" class="hint">Type the health problem. Tap a match to add its ICD-10 code. You can add more than one.</span>
+                <input id="med-dx" maxlength="200" placeholder="Like “headache” or “high blood pressure”" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="med-dx-list" aria-describedby="med-dx-help">
+                <span id="med-dx-help" class="hint">Type the health problem in your own words. Tap a match, or keep what you typed. You can add more than one.</span>
                 <ul id="med-dx-list" class="suggest hidden" role="listbox" aria-label="Diagnosis matches"></ul>
                 <ul id="med-dx-picked" class="picked" aria-label="Diagnoses added"></ul>
               </div>
@@ -744,20 +757,35 @@
         .then(function (json) { return (json[3] || []).map(function (row) { return { code: row[0], name: row[1] }; }); });
     }
 
-    // The diagnosis box. Italian: our Italian ICD-10-IM titles first, then the
-    // English ICD-10-CM matches turned into ICD-10-IM (marked with * when only the category is known).
+    // The "What is it for?" box suggests health problems in plain words, in the
+    // page language (add-medicine.js), like "Headache" or "Mal di testa". Codes are
+    // not shown; each suggestion keeps its ICD-10-CM code for the record. In English,
+    // when our list has few matches, MedlinePlus consumer names from NLM add more.
+    var conditionCache = {};
+    function conditionSearch(q) {
+      var key = q.toLowerCase();
+      if (!conditionCache[key]) {
+        var url = "https://clinicaltables.nlm.nih.gov/api/conditions/v3/search?df=consumer_name&ef=icd10cm_codes&maxList=8&terms=" + encodeURIComponent(q);
+        conditionCache[key] = fetch(url).then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
+          .then(function (json) {
+            var codes = (json[2] && json[2].icd10cm_codes) || [];
+            return (json[3] || []).map(function (row, i) { return { name: row[0], code: String(codes[i] || "").split(",")[0].trim() }; });
+          })
+          .catch(function () { delete conditionCache[key]; return []; });
+      }
+      return conditionCache[key];
+    }
+
     function diagnosisSearch(q) {
-      if (!italian()) return icdSearch(q, 8);
-      var local = ItalianCodes.searchDiagnoses(q, 8).map(function (r) { return { code: r.code, name: r.name, system: "icd10im" }; });
-      return icdSearch(q, 8).catch(function () { return []; }).then(function (rows) {
-        var seen = {}; local.forEach(function (r) { seen[r.code] = true; });
-        rows.forEach(function (row) {
-          var m = ItalianCodes.fromIcd10cm(row.code);
-          if (!m) return;
-          var code = m.how === "category" ? m.code + "*" : m.code;
-          if (seen[code]) return;
-          seen[code] = true;
-          local.push({ code: code, name: m.how === "category" ? row.name : m.title, system: "icd10im" });
+      var lang = italian() ? "it" : "en";
+      var local = AddMedicine.searchDiagnoses(q, lang, 8);
+      if (lang === "it" || local.length >= 5) return Promise.resolve(local);
+      return conditionSearch(q).then(function (rows) {
+        var seen = {}; local.forEach(function (r) { seen[AddMedicine.fold(r.name)] = true; });
+        rows.forEach(function (r) {
+          var k = AddMedicine.fold(r.name);
+          if (!r.name || seen[k]) return;
+          seen[k] = true; local.push(r);
         });
         return local.slice(0, 8);
       });
@@ -902,12 +930,12 @@
       return medicationName(item) || "Medication";
     }
 
-    function renderMedicationBoard(data) {
+    // Medicines sorted into "Taking now" (active), "Stopped" and "Finished" (completed).
+    function groupMedications(data) {
       var all = [];
       (data.medications || []).forEach(function (item) { all.push({ resource:item, kind:"request" }); });
       (data.medicationStatements || []).forEach(function (item) { all.push({ resource:item, kind:"statement" }); });
       var groups = { active:[], stopped:[], completed:[] };
-      var emptyText = { active:"No medicines you are taking now.", stopped:"No stopped medicines.", completed:"No finished medicines." };
       // A medicine the patient said they stopped (a "stopped" MedicationStatement
       // that points back to it with derivedFrom) moves out of "Taking now".
       var stoppedRefs = {};
@@ -920,6 +948,12 @@
         return !(entry.resource.id && stoppedRefs[ref]);
       });
       all.forEach(function (entry) { groups[medicationStatus(entry.resource, entry.kind === "statement")].push(entry); });
+      return groups;
+    }
+
+    function renderMedicationBoard(data) {
+      var groups = groupMedications(data);
+      var emptyText = { active:"No medicines you are taking now.", stopped:"No stopped medicines.", completed:"No finished medicines." };
       ["active","stopped","completed"].forEach(function (group) {
         var host = document.getElementById(group + "-medications");
         document.getElementById(group + "-count").textContent = String(groups[group].length);
@@ -1250,8 +1284,22 @@
       return s.replace(/(^|[\s\/-])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
     }
 
-    function medSearch(terms, signal) {
-      if (italian()) return aifaNameSearch(terms, signal);
+    // Vitamins and supplements from add-medicine.js come first, then medicines
+    // (RxTerms in English, AIFA in Italian). If the medicine lookup fails, the
+    // vitamins and supplements still show.
+    function medSearch(terms, signal, withSupplements) {
+      var lookup = italian() ? aifaNameSearch(terms, signal) : rxTermsSearch(terms, signal);
+      if (!withSupplements) return lookup;
+      var extra = AddMedicine.searchSupplements(terms, italian() ? "it" : "en", 5).map(function (s) {
+        return { name: s.name, supplement: s.kind, kindLabel: s.kindLabel, form: "", strengths: s.strengths, rxcuis: [] };
+      });
+      return lookup.catch(function (e) { if (e.name === "AbortError" || !extra.length) throw e; return []; }).then(function (meds) {
+        var seen = {}; extra.forEach(function (s) { seen[AddMedicine.fold(s.name)] = true; });
+        return extra.concat(meds.filter(function (m) { return !seen[AddMedicine.fold(m.name)]; })).slice(0, 12);
+      });
+    }
+
+    function rxTermsSearch(terms, signal) {
       var url = "https://clinicaltables.nlm.nih.gov/api/rxterms/v3/search?ef=STRENGTHS_AND_FORMS,RXCUIS&maxList=10&terms=" + encodeURIComponent(terms);
       return fetch(url, { signal: signal }).then(function (r) { if (!r.ok) throw new Error("lookup failed"); return r.json(); })
         .then(function (json) {
@@ -1343,6 +1391,7 @@
             b.setAttribute("aria-pressed", "true");
             selectedMed = aifaSelection(r.name, f);
             input.value = selectedMed.display;
+            scheduleInteractionCheck();
             // flagPrescrizione "1" means a prescription is needed in Italy; "0" means it is sold without one.
             var flags = (f.confezioni || []).map(function (p) { return p.flagPrescrizione; });
             var source = document.getElementById("med-source");
@@ -1373,14 +1422,20 @@
       function render(results) {
         items = results; list.textContent = ""; active = -1;
         if (!results.length) {
-          note(kind === "icd" ? "No match. Tap outside to keep what you typed." : "No match. Check the spelling, or keep what you typed.");
+          note(kind === "dx" ? "No match. Tap outside to keep what you typed." : "No match. Check the spelling, or keep what you typed.");
           return;
         }
         results.forEach(function (r, i) {
           var li = el("li"); li.id = input.id + "-opt-" + i; li.setAttribute("role", "option");
-          if (kind === "icd") {
-            li.appendChild(el("span", "s-name", r.name));
-            li.appendChild(el("span", "s-sub", (r.system === "icd10im" ? "Codice ICD-10-IM " : "ICD-10 code ") + r.code));
+          if (kind === "dx") {
+            var dxName = el("span", "s-name", r.name);
+            if (italian()) dxName.setAttribute("translate", "no"); // already Italian
+            li.appendChild(dxName);
+          } else if (r.supplement) {
+            var supName = el("span", "s-name", r.name);
+            if (italian()) supName.setAttribute("translate", "no");
+            li.appendChild(supName);
+            li.appendChild(el("span", "s-sub", r.kindLabel));
           } else if (r.aifaKind) {
             li.appendChild(el("span", "s-name", r.name));
             li.appendChild(el("span", "s-sub", r.aifaKind === "ingredient" ? "Active ingredient (AIFA)" : "Medicine (AIFA)"));
@@ -1406,21 +1461,23 @@
       function choose(i) {
         var r = items[i]; if (!r) return;
         close();
-        if (kind === "icd") {
-          addDiagnosis({ code: r.code, name: r.name, system: r.system });
+        if (kind === "dx") {
+          addDiagnosis({ code: r.code, name: r.name });
           input.value = "";
         } else if (kind === "med") {
           input.value = r.name;
-          selectedMed = { name: r.name, display: r.name, form: r.form };
+          selectedMed = { name: r.name, display: r.name, form: r.form, supplement: r.supplement || "" };
+          if (r.supplement) document.getElementById("med-source").value = "over-the-counter";
           if (r.aifaKind === "medicine") showAifaForms(field, r);
           else showStrengths(field, r);
+          scheduleInteractionCheck();
         } else {
           input.value = r.name;
         }
       }
 
       input.addEventListener("input", function () {
-        if (kind === "med") { selectedMed = null; hideStrengths(field); }
+        if (kind === "med") { selectedMed = null; hideStrengths(field); scheduleInteractionCheck(); }
         clearTimeout(timer);
         var q = input.value.trim();
         if (q.length < 2) { close(); return; }
@@ -1428,7 +1485,7 @@
           if (controller) controller.abort();
           controller = new AbortController();
           note("Looking…");
-          var request = kind === "icd" ? diagnosisSearch(q) : medSearch(q, controller.signal);
+          var request = kind === "dx" ? diagnosisSearch(q) : medSearch(q, controller.signal, kind === "med");
           request.then(render).catch(function (e) { if (e.name !== "AbortError") note("Could not look that up right now. You can still type it."); });
         }, 180);
       });
@@ -1442,7 +1499,7 @@
       input.addEventListener("blur", function () {
         setTimeout(close, 120);
         // Typed text with no pick still counts as a diagnosis (free text, no code).
-        if (kind === "icd") {
+        if (kind === "dx") {
           setTimeout(function () { var typed = input.value.trim(); if (typed && document.activeElement !== input) { addDiagnosis({ text: typed }); input.value = ""; } }, 150);
         }
       });
@@ -1459,11 +1516,126 @@
         b.addEventListener("click", function () {
           holder.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
           b.setAttribute("aria-pressed", "true");
-          selectedMed = { name: r.name, display: r.name + " " + s, rxcui: r.rxcuis[i] || "", form: r.form };
+          selectedMed = { name: r.name, display: r.name + " " + s, rxcui: r.rxcuis[i] || "", form: r.form, supplement: r.supplement || "" };
           field.querySelector("input").value = selectedMed.display;
+          scheduleInteractionCheck();
         });
         holder.appendChild(b);
       });
+      box.classList.remove("hidden");
+    }
+
+    // ================= Possible interactions with medicines on the list =================
+    // When a medicine, vitamin or supplement is picked or typed in "Add a medicine",
+    // it is checked against everything under "Taking now":
+    //   1. add-medicine.js: a hand-made list of well-known interactions, in plain words
+    //      (English and Italian names, and ATC codes for Italian medicines).
+    //   2. The official U.S. label (openFDA) of the new medicine, when there is one:
+    //      if its interactions or "ask a doctor" part names a medicine on the list.
+    // It is a warning sign only: the patient can still add the medicine.
+    var interactionTimer = null, interactionRun = 0, lastInteractions = [];
+    var interactionLabelCache = {};
+
+    function medicationAtc(item) {
+      var concept = item.medicationCodeableConcept;
+      return ((concept && concept.coding) || []).filter(function (c) { return /atc/i.test(String(c.system || "")); }).map(function (c) { return String(c.code || ""); });
+    }
+
+    // The medicines under "Taking now", as { name, atc }, with short names like "Lisinopril".
+    function takingNowForCheck() {
+      if (!summary) return [];
+      return groupMedications(summary).active.map(function (entry) {
+        // "warfarin sodium" -> "Warfarin": salts are not part of the name people know.
+        var name = titleCase(medicationSearchName(entry.resource).replace(/(\S)\s+(sodium|potassium|calcium|magnesium|hydrochloride|hcl|besylate|maleate|succinate|tartrate|mesylate)\b/gi, "$1"));
+        var brand = medicationBrand(entry.resource);
+        return { name: brand ? name + " (" + brand + ")" : name, atc: medicationAtc(entry.resource) };
+      });
+    }
+
+    function interactionWarnings() { return lastInteractions.slice(); }
+
+    function scheduleInteractionCheck() {
+      clearTimeout(interactionTimer);
+      interactionTimer = setTimeout(runInteractionCheck, 300);
+    }
+
+    function runInteractionCheck() {
+      var run = ++interactionRun;
+      var typed = document.getElementById("med-name").value.trim();
+      var newMed = { name: selectedMed ? (selectedMed.display || selectedMed.name) : typed, atc: selectedMed && selectedMed.atc ? [selectedMed.atc] : [] };
+      var current = takingNowForCheck();
+      if (newMed.name.length < 3 || !current.length) { showInteractions([]); return; }
+      var found = AddMedicine.checkInteractions(newMed, current);
+      showInteractions(found);
+      // The label check needs a picked medicine (not half-typed text) and is for medicines only.
+      if (!selectedMed || selectedMed.supplement) return;
+      labelInteractions(selectedMed, current).then(function (extra) {
+        if (run !== interactionRun || !extra.length) return;
+        var have = {}; found.forEach(function (f) { have[f.other] = true; });
+        showInteractions(found.concat(extra.filter(function (f) { return !have[f.other]; })));
+      });
+    }
+
+    // The new medicine's openFDA label, interactions parts only, as folded text.
+    function interactionLabelText(med) {
+      var key = String(med.rxcui || med.name).toLowerCase();
+      if (!interactionLabelCache[key]) {
+        var name = med.name.replace(/\s*\(.*$/, "").trim();
+        var names = [name];
+        // Italian names often end in a vowel the English name lacks: ibuprofene, simvastatina.
+        if (italian() && /[aeo]$/i.test(name)) names.push(name.slice(0, -1), name.replace(/a$/i, "e"));
+        var tries = [];
+        if (med.rxcui) tries.push(openFdaPhrase("openfda.rxcui", med.rxcui));
+        names.forEach(function (n) { tries.push(openFdaPhrase("openfda.generic_name", n)); });
+        interactionLabelCache[key] = tries.reduce(function (chain, search) {
+          return chain.then(function (docs) { return docs.length ? docs : openFdaLabels(search).catch(function () { return []; }); });
+        }, Promise.resolve([])).then(function (docs) {
+          var doc = docs[0];
+          if (!doc) return "";
+          return AddMedicine.fold(["drug_interactions", "ask_doctor_or_pharmacist", "do_not_use", "contraindications"].map(function (k) { return (doc[k] || []).join(" "); }).join(" "));
+        });
+      }
+      return interactionLabelCache[key];
+    }
+
+    function labelInteractions(med, current) {
+      return interactionLabelText(med).then(function (text) {
+        if (!text) return [];
+        var mine = AddMedicine.fold(med.name);
+        return current.filter(function (other) {
+          var word = AddMedicine.fold(other.name).split(" ")[0];
+          if (!/^[a-z]{5,}$/.test(word) || mine.indexOf(word) !== -1) return false;
+          return new RegExp("\\b" + word + "\\b").test(text);
+        }).map(function (other) {
+          return { other: other.name, level: "caution", message: "The official label of the new medicine lists this one in its drug interactions.", label: true };
+        });
+      }).catch(function () { return []; });
+    }
+
+    var WARNING_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2.5 1 21.5h22L12 2.5zm0 4.2 7.6 13.1H4.4L12 6.7z"/><rect x="11" y="10" width="2" height="5.5" rx="1" fill="currentColor"/><circle cx="12" cy="17.6" r="1.2" fill="currentColor"/></svg>';
+
+    function showInteractions(found) {
+      lastInteractions = found;
+      var box = document.getElementById("med-interactions");
+      box.textContent = "";
+      if (!found.length) { box.classList.add("hidden"); return; }
+      var serious = found.some(function (f) { return f.level === "serious"; });
+      box.classList.toggle("serious", serious);
+      var title = el("p", "iw-title");
+      title.innerHTML = WARNING_ICON;
+      title.appendChild(el("span", "", found.length === 1 ? "Possible interaction with a medicine on your list" : "Possible interactions with medicines on your list"));
+      box.appendChild(title);
+      var ul = el("ul");
+      found.forEach(function (f) {
+        var li = el("li");
+        var other = el("strong", "", f.other); other.setAttribute("translate", "no");
+        li.appendChild(other);
+        li.appendChild(el("span", "iw-level" + (f.level === "serious" ? " serious" : ""), f.level === "serious" ? "Serious" : "Use care"));
+        li.appendChild(el("span", "", f.message));
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      box.appendChild(el("p", "iw-foot", "Ask your pharmacist or doctor before taking them together. You can still add it to your list so your care team can check."));
       box.classList.remove("hidden");
     }
 
@@ -1473,8 +1645,8 @@
     }
 
     function addDiagnosis(dx) {
-      var key = (dx.code || dx.text || "").toLowerCase();
-      if (!key || selectedDiagnoses.some(function (d) { return (d.code || d.text || "").toLowerCase() === key; })) return;
+      var key = AddMedicine.fold(dx.name || dx.text);
+      if (!key || selectedDiagnoses.some(function (d) { return AddMedicine.fold(d.name || d.text) === key; })) return;
       selectedDiagnoses.push(dx);
       renderPickedDiagnoses();
     }
@@ -1484,11 +1656,9 @@
       host.textContent = "";
       selectedDiagnoses.forEach(function (dx, i) {
         var li = el("li", "chip");
-        li.appendChild(el("span", "", dx.name || dx.text));
-        var codeLabel = dx.code ? (dx.system === "icd10im" ? "ICD-10-IM " : "ICD-10 ") + dx.code : "No code";
-        var chipCode = el("span", "code" + (dx.code && !/\*$/.test(dx.code) ? "" : " guess"), codeLabel);
-        if (dx.code) chipCode.setAttribute("translate", "no");
-        li.appendChild(chipCode);
+        var chipName = el("span", "", dx.name || dx.text);
+        chipName.setAttribute("translate", "no"); // the person's own words, or already in their language
+        li.appendChild(chipName);
         var x = el("button", "", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove " + (dx.name || dx.text));
         x.addEventListener("click", function () { selectedDiagnoses.splice(i, 1); renderPickedDiagnoses(); });
         li.appendChild(x);
@@ -1784,6 +1954,7 @@
         selectedMed = { name: name, display: display, aic: aic, atc: (f.codiceAtc || [])[0] || "", aifaId: f.id || "", pack: pack.denominazionePackage || "" };
         document.getElementById("med-name").value = display;
         hideStrengths(document.querySelector('[data-suggest="med"]'));
+        scheduleInteractionCheck();
         // flagPrescrizione "1" means a prescription is needed in Italy; "0" means it is sold without one.
         if (pack.flagPrescrizione === "0") document.getElementById("med-source").value = "over-the-counter";
         else if (pack.flagPrescrizione === "1") document.getElementById("med-source").value = "out-of-network";
@@ -1830,6 +2001,7 @@
         selectedMed = { name: name, display: display, ndc: hit.ndc, rxcui: rxcui || "" };
         document.getElementById("med-name").value = display;
         hideStrengths(document.querySelector('[data-suggest="med"]'));
+        scheduleInteractionCheck();
         if (/OTC/i.test(p.product_type || "")) document.getElementById("med-source").value = "over-the-counter";
         else if (/PRESCRIPTION/i.test(p.product_type || "")) document.getElementById("med-source").value = "out-of-network";
         showFormStatus(status, "Found it: " + display + ". Please check that it matches your bottle.", false);
@@ -2035,15 +2207,20 @@
         subject:{reference:"Patient/" + client.patient.id},
         informationSource:{reference:"Patient/" + client.patient.id, display:"Patient"},
         category:{coding:[{system:"http://terminology.hl7.org/CodeSystem/medication-statement-category",code:"community",display:"Community"}]},
-        note:[{text:"Patient-reported " + (source === "parafarmacia" ? "over-the-counter medication (from a parafarmacia)." : source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
+        note:[{text:"Patient-reported " + (selectedMed && selectedMed.supplement ? (selectedMed.supplement === "vitamin" ? "vitamin" : selectedMed.supplement === "mineral" ? "mineral supplement" : "dietary supplement") + (source === "parafarmacia" ? " (from a parafarmacia)." : ".") : source === "parafarmacia" ? "over-the-counter medication (from a parafarmacia)." : source === "over-the-counter" ? "over-the-counter medication." : "out-of-network prescription.") + (notes ? " " + notes : "")}]
       };
+      // Tell the care team which possible interactions the patient was warned about.
+      var warned = interactionWarnings();
+      if (warned.length) resource.note.push({ text: "Possible interactions shown to the patient: " + warned.map(function (w) { return w.other + " (" + w.level + "): " + w.message; }).join(" ") });
       if (selectedDiagnoses.length) {
+        // The form shows plain words only. A picked suggestion still saves its
+        // ICD-10-CM code (and, in Italian, the matching ICD-10-IM code) for the care team.
         resource.reasonCode = selectedDiagnoses.map(function (dx) {
-          if (dx.code && dx.system === "icd10im") {
-            var imCode = dx.code.replace(/\*$/, "");
-            return { coding:[{ system:ItalianCodes.ICD10IM_SYSTEM, code:imCode, display:ItalianCodes.icd10imTitle(imCode) || dx.name }], text:dx.name };
-          }
-          return dx.code ? { coding:[{ system:ICD10_SYSTEM, code:dx.code, display:dx.name }], text:dx.name } : { text:dx.text };
+          if (!dx.code) return { text: dx.name || dx.text };
+          var coding = [{ system:ICD10_SYSTEM, code:dx.code }];
+          var im = italian() && ItalianCodes.fromIcd10cm(dx.code);
+          if (im && im.how === "map") coding.push({ system:ItalianCodes.ICD10IM_SYSTEM, code:im.code, display:im.title || dx.name });
+          return { coding:coding, text:dx.name };
         });
       }
       if (dose) resource.dosage = [{text:dose}];
@@ -2059,7 +2236,7 @@
           summary.medicationStatements.push(saved);
           renderMedicationBoard(summary);
           showFormStatus("medication-status", photoResult === "photo-failed" ? "Medicine added. The photo did not save." : "Medicine added. You can see it under “Taking now”.", photoResult === "photo-failed");
-          form.reset(); selectedMed = null; selectedDiagnoses = []; renderPickedDiagnoses();
+          form.reset(); selectedMed = null; selectedDiagnoses = []; renderPickedDiagnoses(); scheduleInteractionCheck();
           hideStrengths(document.querySelector('[data-suggest="med"]')); setPhoto("med", null);
           document.getElementById("scan-status").textContent = "";
         });
