@@ -139,59 +139,9 @@ Flow: `launch.html` → sandbox Patient Login and approval → redirect to `inde
 | `.nojekyll` | Serves files as they are on GitHub Pages. |
 
 ## Diagram
-```mermaid
-sequenceDiagram
-  autonumber
-  actor U as Patient
-  participant L as launch.html (GitHub Pages)
-  participant A as SMART sandbox (auth)
-  participant I as index.html (GitHub Pages)
-  participant F as SMART Health IT R4 FHIR
-  participant O as openFDA / NLM
-  participant J as jose (CDN)
-  participant V as api.vaxx.link
-  participant W as SHL viewer
 
-  U->>L: Open launch.html
-  L->>A: authorize(), launch type 3, launch/patient + patient/* scopes, PKCE
-  A-->>U: Patient Login + approve scopes
-  A->>I: Redirect to index.html with ?code & state
-  I->>A: ready(): exchange code + code_verifier for token
-  A-->>I: access_token + patient id
+![image alt](https://github.com/seoulmiano/Medication-Reconciliation/blob/8e828dbaed3459cdde1c239b6fb9bfff6134a30c/Screenshot%202026-12-15%20at%2015.01.42.png)
 
-  Note over U,F: Load the record
-  I->>F: Patient/{id}
-  I->>F: MedicationRequest, MedicationStatement, MedicationDispense ?patient=id
-  I->>F: Condition, AllergyIntolerance, Observation, Immunization, Procedure ?patient=id
-  I->>F: Appointment ?actor=id
-  F-->>I: Bundles (refused search = unavailable, page still loads)
-  I->>I: Link reasonReference → Condition, dispenses → prescription, derivedFrom → stopped
-  I-->>U: Medication List, Health summary, Next visit
-
-  Note over U,O: Review and update medicines
-  U->>I: Read about this medicine
-  I->>O: openFDA drug label
-  O-->>I: DailyMed label
-  U->>I: Add a medicine
-  I->>O: RxTerms suggestions, label text for interaction check
-  I->>F: POST MedicationStatement (status active)
-  U->>I: I stopped taking / Ask for a refill / Message
-  I->>F: POST MedicationStatement (stopped, derivedFrom) and Communication
-
-  Note over U,W: SMART Health Link
-  U->>I: Choose what to share, Make a health link
-  I->>I: Assemble IPS document Bundle
-  I->>J: CompactEncrypt(Bundle), alg=dir, enc=A256GCM
-  J-->>I: JWE (random 32-byte key)
-  I->>V: POST /api/shl {}
-  V-->>I: { id, managementToken }
-  I->>V: POST /api/shl/{id}/file, Bearer managementToken, body: JWE
-  I->>I: shlink:/ { url, key, label }
-  I-->>U: Viewer link + QR code
-  U->>W: Clinic scans QR
-  W->>V: Fetch encrypted file
-  W-->>U: Decrypted patient summary
-```
 
 ## Publishing your own copy
 
