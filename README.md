@@ -1,6 +1,6 @@
 # <img src="images/med-recon-logo.png" alt="Med Recon" width="360">
 
-A patient-facing SMART on FHIR app for medication reconciliation. Patients review every medicine in their record, see what each one is for, read its official label, add medicines their doctor may not know about, tell their care team what they stopped, and share their health summary as a SMART Health Link QR code. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
+A patient-facing SMART on FHIR app for medication reconciliation. Patients review every medicine in their record, see what each one is for, read its official label, add medicines, vitamins & dietary supplements their doctor may not know about, tell their care team what they stopped, and share their health summary as a SMART Health Link QR code. It runs as static files on GitHub Pages against the SMART Health IT R4 sandbox, which holds **synthetic patients only**.
 
 - **App:** https://seoulmiano.github.io/Medication-Reconciliation/launch.html
 - **Repository:** https://github.com/seoulmiano/Medication-Reconciliation
