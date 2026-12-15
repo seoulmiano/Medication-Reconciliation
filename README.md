@@ -20,7 +20,7 @@ Steps:
 2. On **Patient Login**, choose any patient from the **Patient** list and select **Login**. The sandbox accepts any password for its demo users.
 3. On **Authorize App Launch**, review the requested permissions and select **Approve**.
 4. The browser returns to `index.html`. **Success:** the page shows the patient's name, gender, birth date and age, then **Next visit**, **Medication List** (Taking now, Stopped, Finished), **Add a medicine**, **Message my care team**, **Health summary** and **Health link**, with **Sign out** and **EN / IT** in the top bar.
-5. On any medicine, select **Read about this medicine** to open its package insert [DailyMed label.
+5. On any medicine, select **Read about this medicine** to open its package insert.
 6. In **Add a medicine**, type a few letters (for example `Lisinopril`), pick a match and a strength, and select **Add to my list**. It appears under **Taking now**. If it may interact with a medicine already on the list, a warning appears before saving.
 7. In **Health link**, keep or untick the parts to share, select **Make a health link**, and scan the QR code with a phone (or open the link shown under it).
 
